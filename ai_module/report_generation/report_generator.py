@@ -13,20 +13,30 @@ from ai_module.data_analyzer import analyze_mining_data
 from ai_module.rag.retriever import retrieve_relevant_chunks
 
 
+# ============================================================
 # API CONFIGURATION
+# ============================================================
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
 load_dotenv(PROJECT_ROOT / ".env")
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 
 if not API_KEY:
-    raise ValueError("GEMINI_API_KEY not found in .env file.")
+    raise ValueError(
+        "GEMINI_API_KEY not found in .env file."
+    )
 
 client = genai.Client(api_key=API_KEY)
 
 
+# ============================================================
 # REPORT CONFIGURATIONS
+# ============================================================
+
 REPORT_TYPES = {
+
     "geological report": {
         "focus": (
             "Geological observations, boreholes, coal seams, "
@@ -104,8 +114,15 @@ REPORT_TYPES = {
 }
 
 
-# AUTOMATIC RETRY FOR TEMPORARY ERRORS
-def retry_operation(operation, attempts=3):
+# ============================================================
+# RETRY HANDLING
+# ============================================================
+
+def retry_operation(operation, attempts=4):
+    """
+    Retry operations when temporary API or network errors occur.
+    Uses exponential backoff.
+    """
 
     for attempt in range(attempts):
 
@@ -135,7 +152,7 @@ def retry_operation(operation, attempts=3):
             if not temporary_error or attempt == attempts - 1:
                 raise
 
-            wait_time = 2 ** (attempt + 1)
+            wait_time = 10 * (2 ** attempt)
 
             print(
                 f"Temporary service issue. "
@@ -146,17 +163,25 @@ def retry_operation(operation, attempts=3):
             time.sleep(wait_time)
 
 
+# ============================================================
 # MAIN REPORT GENERATOR
+# ============================================================
+
 def generate_mining_report(
     file_path,
     report_type="Mining Report",
     top_k=8
 ):
-    """Generate an evidence-grounded CARBONEXA report."""
+    """
+    Generate an evidence-grounded CARBONEXA report.
+    Supports five report types.
+    """
 
     report_key = report_type.strip().lower()
 
+    # Validate report type
     if report_key not in REPORT_TYPES:
+
         return {
             "status": "error",
             "message": (
@@ -167,7 +192,9 @@ def generate_mining_report(
 
     source_path = Path(file_path)
 
+    # Validate source file
     if not source_path.exists():
+
         return {
             "status": "error",
             "message": f"Source file not found: {file_path}"
@@ -175,7 +202,10 @@ def generate_mining_report(
 
     try:
 
+        # ----------------------------------------------------
         # STEP 1: DOCUMENT PROCESSING
+        # ----------------------------------------------------
+
         print("\nProcessing source document...")
 
         document = process_document(str(source_path))
@@ -183,9 +213,13 @@ def generate_mining_report(
         analysis_summary = {}
 
         if isinstance(document, pd.DataFrame):
+
             analysis_summary = analyze_mining_data(document)
 
+        # ----------------------------------------------------
         # STEP 2: RETRIEVE RELEVANT EVIDENCE
+        # ----------------------------------------------------
+
         print("Retrieving relevant evidence...")
 
         report_config = REPORT_TYPES[report_key]
@@ -204,6 +238,7 @@ def generate_mining_report(
         )
 
         if not retrieved_chunks:
+
             return {
                 "status": "insufficient_evidence",
                 "report_type": report_type,
@@ -214,26 +249,36 @@ def generate_mining_report(
                 "sources": []
             }
 
+        # ----------------------------------------------------
         # STEP 3: PREPARE EVIDENCE
+        # ----------------------------------------------------
+
         evidence = []
 
         for chunk in retrieved_chunks:
 
             evidence.append({
+
                 "source": chunk["source"],
+
                 "page": chunk.get("page"),
+
                 "row": chunk.get("row"),
+
                 "content": chunk["text"],
+
                 "similarity_score": round(
                     chunk["similarity_score"], 3
                 )
             })
 
         evidence_text = "\n\n".join(
+
             f"Source: {item['source']}\n"
             f"Page: {item['page']}\n"
             f"Row: {item['row']}\n"
             f"Content: {item['content']}"
+
             for item in evidence
         )
 
@@ -244,13 +289,18 @@ def generate_mining_report(
         )
 
         sections = "\n".join(
+
             f"{index + 1}. {section}"
+
             for index, section in enumerate(
                 report_config["sections"]
             )
         )
 
+        # ----------------------------------------------------
         # STEP 4: GENERATE REPORT PROMPT
+        # ----------------------------------------------------
+
         prompt = f"""
 You are CARBONEXA, an AI-powered geological
 and mining reporting assistant.
@@ -286,37 +336,67 @@ Generate a professional, technically clear report
 in Markdown.
 """
 
+        # ----------------------------------------------------
         # STEP 5: GEMINI REPORT GENERATION
+        # ----------------------------------------------------
+
         print("Generating report using Gemini...")
 
         response = retry_operation(
+
             lambda: client.models.generate_content(
+
                 model="gemini-3.5-flash-lite",
+
                 contents=prompt
             )
         )
 
         if not response.text:
+
             raise RuntimeError(
                 "Gemini returned an empty report."
             )
 
         report_text = response.text.strip()
 
-        # STEP 6: RETURN RESULT
+        # ----------------------------------------------------
+        # STEP 6: RETURN SUCCESS
+        # ----------------------------------------------------
+
+        print("Report generated successfully.")
+
         return {
+
             "status": "success",
+
             "report_type": report_type,
+
             "source_file": source_path.name,
+
             "report": report_text,
+
             "sources": evidence,
+
             "analysis_summary": analysis_summary
         }
 
     except Exception as error:
 
+        # ----------------------------------------------------
+        # STEP 7: HANDLE ERRORS
+        # ----------------------------------------------------
+
         return {
+
             "status": "error",
+
             "report_type": report_type,
+
             "message": str(error)
         }
+
+
+# ============================================================
+# END OF REPORT GENERATOR
+# ============================================================
