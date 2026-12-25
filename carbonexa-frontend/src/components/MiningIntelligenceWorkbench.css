@@ -1,0 +1,1657 @@
+.intelligence-card {
+  border: 1px solid #dfe9e8;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 8px 26px rgba(27, 55, 70, 0.06);
+}
+
+.app.dark-mode .gis-workbench .osm-mine-map-attribution {
+  color: #d7e2e8;
+  background: rgba(23, 37, 48, 0.92);
+}
+
+.gis-workbench {
+  padding: clamp(18px, 2.4vw, 28px);
+}
+
+.intelligence-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.intelligence-card-heading h2 {
+  margin: 7px 0 5px;
+  color: #17364b;
+  font-size: clamp(19px, 2vw, 24px);
+}
+
+.intelligence-card-heading p {
+  margin: 0;
+  color: #667987;
+  font-size: 13px;
+}
+
+.intelligence-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #168a78;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.intelligence-role-tag,
+.gis-annotation-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid #dcebe7;
+  border-radius: 999px;
+  color: #276354;
+  background: #f0f8f5;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.gis-heading-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.gis-ai-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid #dcebe7;
+  border-radius: 999px;
+  color: #276354;
+  background: #f0f8f5;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.gis-ai-status.is-checking {
+  color: #617481;
+  background: #f5f8f8;
+}
+
+.gis-ai-status.is-unavailable {
+  border-color: #f1d8b8;
+  color: #85591e;
+  background: #fff8eb;
+}
+
+.gis-query-form {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 14px;
+  border: 1px solid #cadbd9;
+  border-radius: 11px;
+  color: #6b8190;
+  background: #fff;
+}
+
+.gis-query-form:focus-within {
+  border-color: #168a78;
+  box-shadow: 0 0 0 3px rgba(22, 138, 120, 0.1);
+}
+
+.gis-query-form input,
+.gis-annotation-form input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #19384c;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+}
+
+.gis-query-form button,
+.gis-annotation-form button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #146c6c;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.gis-query-form button:disabled,
+.gis-annotation-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.gis-quick-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 11px 0 16px;
+}
+
+.gis-quick-prompts button {
+  padding: 7px 9px;
+  border: 1px solid #dfe9e8;
+  border-radius: 999px;
+  color: #4a6575;
+  background: #f8fbfa;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.gis-quick-prompts button:hover {
+  border-color: #8bc4b7;
+  color: #146c6c;
+}
+
+.intelligence-alert {
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.intelligence-alert p {
+  margin: 5px 0;
+}
+
+.intelligence-alert.error {
+  color: #9c342a;
+  background: #fff1ee;
+}
+
+.intelligence-alert.notice {
+  color: #66551f;
+  background: #fff8df;
+}
+
+.gis-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(240px, 0.8fr);
+  gap: 16px;
+}
+
+.gis-map-region {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dfe9e8;
+  border-radius: 12px;
+  background: #f3f8f6;
+}
+
+.gis-map-live-canvas {
+  position: relative;
+  min-height: 360px;
+}
+
+.gis-map-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px 0;
+  color: #617481;
+  font-size: 10px;
+}
+
+.gis-map-legend > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.legend-grade { background: #1b9a79; }
+.legend-borehole { margin-left: 9px; background: #173f65; border-radius: 50% !important; }
+
+.gis-map-svg {
+  display: block;
+  width: 100%;
+  min-height: 230px;
+}
+
+.gis-sector polygon {
+  transition: fill-opacity 0.2s ease, stroke-width 0.2s ease;
+  cursor: pointer;
+}
+
+.gis-sector.is-dimmed polygon { fill-opacity: 0.12; }
+.gis-sector.is-selected polygon { filter: drop-shadow(0 2px 3px rgba(17, 53, 67, 0.3)); }
+.gis-sector polygon:focus-visible { outline: 3px solid #173f65; }
+
+.gis-sector-label {
+  fill: #254a58;
+  font-size: 10px;
+  font-weight: 800;
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+.gis-map-caption {
+  fill: #667b86;
+  font-size: 9px;
+}
+
+.gis-borehole-marker circle {
+  fill: #173f65;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.gis-map-provenance {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: #758690;
+  font-size: 9px;
+}
+
+.gis-map-zoom-status {
+  display: block;
+  padding: 5px 12px 0;
+  color: #38745f;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.gis-result-panel {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e0e9e9;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+
+.gis-result-panel h3 {
+  margin: 0 0 9px;
+  color: #264657;
+  font-size: 13px;
+}
+
+.gis-match-count {
+  color: #146c6c;
+  font-size: 27px;
+}
+
+.gis-match-count small {
+  color: #758690;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.gis-result-content > p,
+.gis-role-priority p {
+  color: #657887;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.gis-match-list {
+  display: grid;
+  gap: 5px;
+  max-height: 155px;
+  margin: 8px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.gis-match-list button {
+  display: grid;
+  width: 100%;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #294858;
+  background: #f2f7f5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gis-match-list button.is-selected {
+  border-color: #8bc4b7;
+  background: #e8f4ef;
+}
+
+.gis-match-list span { font-size: 10px; font-weight: 750; }
+.gis-match-list small,
+.gis-provenance-note { color: #788994; font-size: 9px; }
+
+.gis-empty-result {
+  padding: 9px;
+  border-radius: 8px;
+  color: #687d88;
+  background: #f2f6f5;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.gis-role-priority {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e3ecea;
+}
+
+.gis-role-priority strong { color: #335367; font-size: 10px; }
+.gis-role-priority p { margin: 4px 0 0; }
+
+.gis-upload-tools {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e3ecea;
+}
+
+.gis-upload-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #146c6c;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.gis-upload-tools input {
+  width: 100%;
+  color: #617481;
+  font-size: 9px;
+}
+
+.gis-upload-tools pre {
+  max-height: 85px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 6px;
+  color: #586d78;
+  background: #f1f5f4;
+  font-size: 8px;
+}
+
+.gis-upload-tools small { color: #6b7e88; font-size: 9px; }
+
+.gis-annotation-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid #e4eceb;
+}
+
+.gis-annotation-form label {
+  flex-basis: 100%;
+  color: #496574;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.gis-annotation-form input {
+  flex: 1 1 230px;
+  min-height: 37px;
+  padding: 8px 10px;
+  border: 1px solid #dce7e5;
+  border-radius: 8px;
+  background: white;
+}
+
+.gis-annotation-chip { font-size: 9px; }
+
+.intelligence-spinner { animation: intelligence-spin 0.9s linear infinite; }
+
+@keyframes intelligence-spin { to { transform: rotate(360deg); } }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  .gis-map-layout { grid-template-columns: 1fr; }
+  .gis-result-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  .gis-result-panel h3,
+  .gis-result-content > small,
+  .gis-role-priority,
+  .gis-upload-tools { grid-column: 1 / -1; }
+}
+
+@media (max-width: 560px) {
+  .intelligence-card-heading { flex-direction: column; }
+  .gis-query-form { flex-wrap: wrap; padding: 9px; }
+  .gis-query-form input { flex: 1 1 calc(100% - 34px); }
+  .gis-query-form button { width: 100%; }
+  .gis-result-panel { display: block; }
+  .gis-map-live-canvas { min-height: 280px; }
+}
+
+.app.dark-mode .intelligence-card {
+  border-color: var(--workspace-glass-border);
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), inset 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.app.dark-mode .intelligence-card-heading h2,
+.app.dark-mode .gis-result-panel h3,
+.app.dark-mode .gis-role-priority strong,
+.app.dark-mode .gis-annotation-form label {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .intelligence-card-heading p,
+.app.dark-mode .gis-result-content > p,
+.app.dark-mode .gis-role-priority p,
+.app.dark-mode .gis-match-list small,
+.app.dark-mode .gis-provenance-note {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .intelligence-role-tag,
+.app.dark-mode .gis-annotation-chip {
+  border-color: var(--workspace-border);
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.app.dark-mode .gis-query-form,
+.app.dark-mode .gis-result-panel,
+.app.dark-mode .gis-match-list button,
+.app.dark-mode .gis-empty-result,
+.app.dark-mode .gis-upload-tools pre,
+.app.dark-mode .gis-annotation-form input {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: #172530;
+}
+
+.app.dark-mode .gis-query-form input,
+.app.dark-mode .gis-annotation-form input {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .gis-quick-prompts button {
+  border-color: var(--workspace-border);
+  color: var(--workspace-muted);
+  background: #22323f;
+}
+
+.app.dark-mode .gis-quick-prompts button:hover,
+.app.dark-mode .gis-match-list button.is-selected {
+  border-color: #4a7569;
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.app.dark-mode .gis-role-priority,
+.app.dark-mode .gis-upload-tools,
+.app.dark-mode .gis-annotation-form {
+  border-color: var(--workspace-border);
+}
+
+.app.dark-mode .gis-workbench .mine-map-controls {
+  border-color: var(--workspace-border);
+  background: #172530;
+}
+
+.app.dark-mode .gis-workbench .mine-map-scale {
+  border-color: var(--workspace-border);
+  color: var(--workspace-muted);
+  background: rgba(23, 37, 48, 0.96);
+}
+
+.app.dark-mode .gis-workbench .mine-map-controls button {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .gis-workbench .mine-map-controls button:hover {
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.app.dark-mode .gis-upload-tools label {
+  color: #a9efd0;
+}
+
+.app.dark-mode .gis-upload-tools small {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .intelligence-alert.error {
+  border: 1px solid #71453f;
+  color: #ffc0b2;
+  background: #352624;
+}
+
+.app.dark-mode .intelligence-alert.notice {
+  border: 1px solid #675a36;
+  color: #e6d49a;
+  background: #342f22;
+}
+
+.app.dark-mode .gis-map-legend,
+.app.dark-mode .gis-map-provenance {
+  color: var(--workspace-muted);
+}
+
+.gis-preset-manager {
+  margin: -4px 0 16px;
+  padding: 11px 13px;
+  border: 1px solid #dfe9e8;
+  border-radius: 10px;
+  background: #fbfdfc;
+}
+
+.gis-preset-manager > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #355565;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gis-preset-manager > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gis-preset-manager > summary span {
+  margin-left: auto;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: #58727d;
+  background: #edf3f1;
+  font-size: 9px;
+}
+
+.gis-preset-manager > p {
+  margin: 8px 0 12px;
+  color: #71838d;
+  font-size: 9px;
+}
+
+.gis-preset-editor {
+  display: grid;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #e3ebe9;
+  border-radius: 9px;
+  background: #f7faf9;
+}
+
+.gis-preset-editor-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 9px;
+}
+
+.gis-preset-editor label,
+.gis-preset-list-toolbar label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: #5e7581;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.gis-preset-editor input,
+.gis-preset-editor select,
+.gis-preset-list-toolbar select {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid #d8e3e1;
+  border-radius: 7px;
+  color: #294858;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+
+.gis-preset-editor-actions,
+.gis-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gis-preset-editor-actions button,
+.gis-preset-actions button,
+.gis-export-results {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  border: 1px solid #cfe2dc;
+  border-radius: 7px;
+  color: #176f60;
+  background: #eff8f4;
+  font-size: 9px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.gis-preset-editor-actions .gis-preset-secondary,
+.gis-preset-actions button:not(:first-child) {
+  border-color: #dce5e4;
+  color: #566e79;
+  background: #fff;
+}
+
+.gis-preset-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.gis-preset-feedback {
+  margin: 7px 0;
+  color: #327058;
+  font-size: 9px;
+}
+
+.gis-preset-feedback.is-error {
+  color: #a43e33;
+}
+
+.gis-preset-list-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 13px 0 7px;
+}
+
+.gis-preset-list-toolbar > strong {
+  color: #466271;
+  font-size: 10px;
+}
+
+.gis-preset-list-toolbar label {
+  width: min(100%, 190px);
+}
+
+.gis-preset-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gis-preset-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid #e3eae9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.gis-preset-list > li > div:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.gis-preset-category {
+  color: #168a78;
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.gis-preset-list > li strong {
+  color: #345565;
+  font-size: 10px;
+}
+
+.gis-preset-list > li small {
+  overflow: hidden;
+  color: #758790;
+  font-size: 9px;
+  text-overflow: ellipsis;
+}
+
+.gis-preset-empty,
+.gis-export-feedback {
+  color: #798a92;
+  font-size: 9px;
+}
+
+.gis-export-results {
+  margin-top: 9px;
+}
+
+.gis-export-feedback {
+  display: block;
+  margin-top: 5px;
+}
+
+.app.dark-mode .gis-preset-manager {
+  border-color: var(--workspace-border);
+  background: #172530;
+}
+
+.app.dark-mode .gis-preset-manager > summary,
+.app.dark-mode .gis-preset-list-toolbar > strong,
+.app.dark-mode .gis-preset-list > li strong {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .gis-preset-manager > p,
+.app.dark-mode .gis-preset-editor label,
+.app.dark-mode .gis-preset-list-toolbar label,
+.app.dark-mode .gis-preset-list > li small,
+.app.dark-mode .gis-preset-empty,
+.app.dark-mode .gis-export-feedback {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .gis-preset-manager > summary span,
+.app.dark-mode .gis-preset-editor,
+.app.dark-mode .gis-preset-list > li {
+  border-color: var(--workspace-border);
+  background: #22323f;
+}
+
+.app.dark-mode .gis-preset-editor input,
+.app.dark-mode .gis-preset-editor select,
+.app.dark-mode .gis-preset-list-toolbar select {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: #172530;
+}
+
+.app.dark-mode .gis-preset-editor-actions button,
+.app.dark-mode .gis-preset-actions button:not(:first-child) {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: #263a45;
+}
+
+.app.dark-mode .gis-preset-editor-actions button:not(.gis-preset-secondary),
+.app.dark-mode .gis-preset-actions button:first-child,
+.app.dark-mode .gis-export-results {
+  border-color: #365b56;
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.gis-layer-manager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 11px 12px 8px;
+}
+
+.gis-layer-manager-heading {
+  display: grid;
+  gap: 2px;
+  margin-right: auto;
+}
+
+.gis-layer-manager-heading strong {
+  color: #315365;
+  font-size: 11px;
+}
+
+.gis-layer-manager-heading small,
+.gis-layer-note {
+  color: #71838d;
+  font-size: 9px;
+}
+
+.gis-layer-manager label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #496574;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gis-layer-manager input {
+  margin: 0;
+  accent-color: #168a78;
+}
+
+.gis-layer-note {
+  flex-basis: 100%;
+}
+
+.gis-map-legend {
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.legend-environment {
+  margin-left: 9px;
+  background: #dc7652;
+}
+
+.gis-workbench .osm-mine-map {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  background: #e6e9e3;
+  cursor: grab;
+  touch-action: none;
+}
+
+.gis-workbench .osm-mine-map.is-dragging {
+  cursor: grabbing;
+}
+
+.gis-workbench .osm-mine-map-tiles,
+.gis-workbench .osm-mine-map-markers {
+  position: absolute;
+  inset: 0;
+}
+
+.gis-workbench .osm-mine-map-tiles {
+  pointer-events: none;
+}
+
+.gis-workbench .osm-mine-map-tiles img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  user-select: none;
+}
+
+.gis-workbench .osm-geology-overlays {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.gis-workbench .osm-geology-sector polygon {
+  cursor: pointer;
+  pointer-events: visiblePainted;
+  transition: fill-opacity 0.18s ease, stroke-width 0.18s ease;
+}
+
+.gis-workbench .osm-geology-sector polygon:focus-visible {
+  outline: 3px solid #173f65;
+  outline-offset: 3px;
+}
+
+.gis-workbench .osm-geology-sector-label {
+  fill: #173f54;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.86);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.gis-workbench .osm-mine-map-markers {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.gis-workbench .osm-geology-borehole {
+  position: absolute;
+  z-index: 2;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: #173f65;
+  box-shadow: 0 2px 6px rgba(13, 39, 55, 0.45);
+  font-size: 8px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.gis-workbench .osm-geology-borehole.has-anomaly {
+  background: #c64f3e;
+}
+
+.gis-workbench .osm-geology-borehole.has-environment-alert {
+  outline: 3px solid #ffbd52;
+  outline-offset: 2px;
+}
+
+.gis-workbench .osm-geology-borehole.is-selected {
+  z-index: 3;
+  outline: 3px solid #a9efd0;
+  outline-offset: 3px;
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.gis-workbench .osm-geology-borehole:focus-visible {
+  outline: 3px solid #a9efd0;
+  outline-offset: 2px;
+}
+
+.gis-workbench .osm-mine-map-attribution {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 5px;
+  border-radius: 3px;
+  color: #34434a;
+  background: rgba(255, 255, 255, 0.88);
+  font-size: 10px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.gis-workbench .mine-map-controls {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid rgba(214, 227, 220, 0.9);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 3px 12px rgba(31, 60, 49, 0.12);
+}
+
+.gis-workbench .mine-map-controls button {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  color: #52657b;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gis-workbench .mine-map-controls button:hover {
+  color: #146c6c;
+  background: #e8f4ef;
+}
+
+.gis-workbench .mine-map-controls button:disabled {
+  color: #aab4bf;
+  cursor: not-allowed;
+}
+
+.gis-workbench .mine-map-controls button:focus-visible {
+  outline: 3px solid #168a78;
+  outline-offset: 2px;
+}
+
+.gis-workbench .mine-map-scale {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  padding: 5px 7px;
+  border: 1px solid rgba(214, 227, 220, 0.8);
+  border-radius: 5px;
+  color: #617468;
+  background: rgba(255, 255, 255, 0.88);
+  font-size: 9px;
+}
+
+.gis-panel-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gis-panel-section-heading h3 {
+  margin-bottom: 7px;
+}
+
+.gis-panel-section-heading > small {
+  color: #788994;
+  font-size: 9px;
+}
+
+.gis-borehole-explorer,
+.gis-selected-record {
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid #e3ecea;
+}
+
+.gis-borehole-search {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  margin: 3px 0 8px;
+  padding: 0 9px;
+  border: 1px solid #dce7e5;
+  border-radius: 7px;
+  color: #71838d;
+  background: #fff;
+}
+
+.gis-borehole-search:focus-within {
+  border-color: #168a78;
+  box-shadow: 0 0 0 2px rgba(22, 138, 120, 0.1);
+}
+
+.gis-borehole-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  color: #294858;
+  background: transparent;
+  font: inherit;
+  font-size: 10px;
+}
+
+.gis-borehole-list {
+  display: grid;
+  max-height: 170px;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.gis-borehole-list button {
+  display: grid;
+  width: 100%;
+  gap: 3px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #294858;
+  background: #f2f7f5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gis-borehole-list button:hover,
+.gis-borehole-list button.is-selected {
+  border-color: #8bc4b7;
+  background: #e8f4ef;
+}
+
+.gis-borehole-list button:focus-visible,
+.gis-clear-selection:focus-visible,
+.gis-borehole-search input:focus-visible {
+  outline: 2px solid #168a78;
+  outline-offset: 2px;
+}
+
+.gis-borehole-list span {
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.gis-borehole-list small {
+  color: #758690;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.gis-clear-selection {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  color: #176f60;
+  background: #eff8f4;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.gis-record-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 4px 0 0;
+}
+
+.gis-record-details > div {
+  min-width: 0;
+}
+
+.gis-record-details dt {
+  color: #748692;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.gis-record-details dd {
+  margin: 2px 0 0;
+  color: #345565;
+  font-size: 9px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.gis-source-note {
+  margin: 9px 0 0;
+  color: #71838d;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.gis-source-note a {
+  color: #146c6c;
+  font-weight: 750;
+}
+
+.app.dark-mode .gis-layer-manager,
+.app.dark-mode .gis-borehole-explorer,
+.app.dark-mode .gis-selected-record {
+  border-color: var(--workspace-border);
+}
+
+.app.dark-mode .gis-layer-manager-heading strong,
+.app.dark-mode .gis-layer-manager label,
+.app.dark-mode .gis-borehole-list button,
+.app.dark-mode .gis-record-details dd,
+.app.dark-mode .gis-source-note a {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .gis-layer-manager-heading small,
+.app.dark-mode .gis-layer-note,
+.app.dark-mode .gis-panel-section-heading > small,
+.app.dark-mode .gis-borehole-list small,
+.app.dark-mode .gis-record-details dt,
+.app.dark-mode .gis-source-note {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .gis-borehole-search,
+.app.dark-mode .gis-borehole-list button,
+.app.dark-mode .gis-clear-selection {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: #172530;
+}
+
+.app.dark-mode .gis-borehole-search input {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .gis-borehole-list button:hover,
+.app.dark-mode .gis-borehole-list button.is-selected,
+.app.dark-mode .gis-clear-selection {
+  border-color: #4a7569;
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.gis-workbench {
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(24, 50, 77, 0.08);
+}
+
+.gis-context-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin: 2px 0 17px;
+}
+
+.gis-context-summary article {
+  display: flex;
+  min-width: 0;
+  min-height: 70px;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid #dfe9e8;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #fff, #f6faf8);
+}
+
+.gis-context-summary article > i {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: #176c5e;
+  background: #e5f3ee;
+}
+
+.gis-context-summary article > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.gis-context-summary small {
+  overflow: hidden;
+  color: #596f7d;
+  font-size: 9px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gis-context-summary strong {
+  color: #183b4d;
+  font-size: 17px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gis-query-form {
+  min-height: 54px;
+  border-radius: 12px;
+  box-shadow: 0 4px 13px rgba(27, 55, 70, 0.035);
+}
+
+.gis-query-form button,
+.gis-annotation-form button {
+  background: #147a6b;
+}
+
+.gis-quick-prompts button {
+  min-height: 32px;
+  padding: 7px 11px;
+  border-color: #d6e5e1;
+  background: #f3f8f6;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.gis-quick-prompts button:hover {
+  transform: translateY(-1px);
+  border-color: #8bc4b7;
+  background: #e9f5f0;
+}
+
+.gis-map-layout {
+  grid-template-columns: minmax(0, 1.8fr) minmax(270px, 0.82fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.gis-map-region {
+  border-radius: 14px;
+  box-shadow: 0 7px 20px rgba(27, 55, 70, 0.045);
+}
+
+.gis-layer-manager {
+  gap: 8px 9px;
+  padding: 13px 14px 9px;
+  background: linear-gradient(180deg, #fff, #f8fbfa);
+}
+
+.gis-layer-manager-heading {
+  margin-right: 5px;
+}
+
+.gis-layer-manager-heading strong {
+  color: #233f51;
+  font-size: 12px;
+}
+
+.gis-layer-manager label {
+  min-height: 29px;
+  padding: 5px 8px;
+  border: 1px solid #e0eae7;
+  border-radius: 999px;
+  color: #405d6b;
+  background: #fff;
+}
+
+.gis-layer-manager input {
+  width: 14px;
+  height: 14px;
+  accent-color: #147a6b;
+}
+
+.gis-layer-note {
+  padding-top: 2px;
+  color: #5d7280;
+}
+
+.gis-map-legend {
+  min-height: 32px;
+  padding: 8px 14px 2px;
+  color: #536b79;
+  font-weight: 650;
+}
+
+.gis-map-live-canvas {
+  min-height: 400px;
+}
+
+.gis-result-panel {
+  padding: 15px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff, #f9fcfb);
+  box-shadow: 0 7px 20px rgba(27, 55, 70, 0.045);
+}
+
+.gis-result-panel h3 {
+  color: #183b4d;
+  font-size: 14px;
+}
+
+.gis-borehole-explorer,
+.gis-selected-record {
+  margin-top: 15px;
+  padding-top: 13px;
+  border-color: #dce8e5;
+}
+
+.gis-borehole-list {
+  max-height: 205px;
+  gap: 6px;
+}
+
+.gis-borehole-list button {
+  padding: 9px;
+  border-color: #e4ecea;
+  background: #fff;
+}
+
+.gis-borehole-list button:hover,
+.gis-borehole-list button.is-selected {
+  border-color: #8cc8b9;
+  background: #eaf5f1;
+}
+
+.gis-record-details > div {
+  padding: 7px 8px;
+  border: 1px solid #e3ece9;
+  border-radius: 7px;
+  background: rgba(241, 247, 245, 0.72);
+}
+
+.gis-record-details dt {
+  color: #5c7280;
+}
+
+.gis-record-details dd {
+  color: #29495a;
+  font-size: 10px;
+}
+
+.app.dark-mode .gis-workbench {
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 255, 255, 0.045);
+}
+
+.app.dark-mode .gis-context-summary article,
+.app.dark-mode .gis-layer-manager,
+.app.dark-mode .gis-layer-manager label,
+.app.dark-mode .gis-result-panel,
+.app.dark-mode .gis-borehole-list button,
+.app.dark-mode .gis-record-details > div {
+  border-color: var(--workspace-border);
+  background: #192a34;
+}
+
+.app.dark-mode .gis-context-summary article > i {
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.app.dark-mode .gis-context-summary small,
+.app.dark-mode .gis-layer-manager label,
+.app.dark-mode .gis-layer-note,
+.app.dark-mode .gis-map-legend,
+.app.dark-mode .gis-record-details dt {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .gis-context-summary strong,
+.app.dark-mode .gis-layer-manager-heading strong,
+.app.dark-mode .gis-result-panel h3,
+.app.dark-mode .gis-record-details dd {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .gis-borehole-list button:hover,
+.app.dark-mode .gis-borehole-list button.is-selected {
+  border-color: #4a7569;
+  background: #203b3d;
+}
+
+@media (max-width: 900px) {
+  .gis-context-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gis-map-live-canvas { min-height: 360px; }
+}
+
+@media (max-width: 560px) {
+  .gis-context-summary { gap: 7px; }
+  .gis-context-summary article { min-height: 61px; gap: 7px; padding: 8px; }
+  .gis-context-summary article > i { width: 29px; height: 29px; flex-basis: 29px; }
+  .gis-context-summary small { font-size: 8px; }
+  .gis-context-summary strong { font-size: 15px; }
+  .gis-layer-manager label { flex: 1 1 42%; }
+  .gis-map-live-canvas { min-height: 280px; }
+}
+
+@media (max-width: 560px) {
+  .gis-layer-manager {
+    align-items: flex-start;
+    gap: 9px 12px;
+  }
+
+  .gis-layer-manager-heading {
+    flex-basis: 100%;
+  }
+
+  .gis-layer-manager label {
+    flex: 1 1 42%;
+  }
+
+  .gis-record-details {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .gis-preset-editor-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .gis-preset-list > li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* Keep the GIS map full-width on smaller screens; detail panels follow it. */
+@media (max-width: 900px) {
+  .gis-map-layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .gis-map-region,
+  .gis-result-panel {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .gis-map-layout {
+    gap: 12px;
+  }
+
+  .gis-result-panel {
+    display: block;
+  }
+
+  .gis-map-live-canvas {
+    min-height: 280px;
+  }
+}
+
+.gis-mobile-layer-toggle,
+.gis-mobile-result-toggle {
+  display: none;
+}
+
+.gis-result-content {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .gis-result-panel {
+    display: block;
+  }
+}
+
+@media (max-width: 560px) {
+  .gis-mobile-layer-toggle,
+  .gis-mobile-result-toggle {
+    display: flex;
+    width: 100%;
+    min-height: 42px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--workspace-border, #dce6ee);
+    border-radius: 0;
+    color: var(--workspace-ink, #17324b);
+    background: color-mix(in srgb, var(--workspace-surface, #fff) 90%, var(--workspace-accent, #147a6b));
+    font: inherit;
+    font-size: 11px;
+    font-weight: 750;
+    text-align: left;
+  }
+
+  .gis-mobile-layer-toggle > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .gis-mobile-layer-toggle > svg,
+  .gis-mobile-result-toggle > svg {
+    flex: 0 0 auto;
+    transition: transform 0.18s ease;
+  }
+
+  .gis-mobile-layer-toggle[aria-expanded="true"] > svg,
+  .gis-mobile-result-toggle[aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+  }
+
+  .gis-layer-manager {
+    display: none;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 12px;
+  }
+
+  .gis-layer-manager.is-mobile-open {
+    display: flex;
+  }
+
+  .gis-layer-manager .gis-layer-manager-heading {
+    flex-basis: auto;
+  }
+
+  .gis-result-panel {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .gis-mobile-result-toggle {
+    border-bottom: 0;
+  }
+
+  .gis-mobile-result-toggle > span {
+    display: grid;
+    gap: 3px;
+  }
+
+  .gis-mobile-result-toggle strong {
+    color: inherit;
+    font-size: 12px;
+  }
+
+  .gis-mobile-result-toggle small {
+    color: var(--workspace-muted, #53697c);
+    font-size: 9px;
+    font-weight: 550;
+  }
+
+  .gis-result-content {
+    display: none;
+    padding: 13px;
+  }
+
+  .gis-result-panel.is-mobile-open .gis-result-content {
+    display: block;
+    border-top: 1px solid var(--workspace-border, #dce6ee);
+  }
+
+  .gis-borehole-list {
+    max-height: min(34dvh, 240px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 561px) {
+  .gis-mobile-layer-toggle,
+  .gis-mobile-result-toggle {
+    display: none !important;
+  }
+
+  .gis-result-content {
+    display: block;
+  }
+}

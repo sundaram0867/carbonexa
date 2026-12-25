@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  Bot, Send, Paperclip, Database, Globe, Plus, 
-  BarChart2, PieChart, Edit3, Lightbulb, FolderSearch,
-  MoreVertical 
-} from 'lucide-react';
+import { ArrowUpRight, BarChart2, Check, Database, Edit3, FolderSearch, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import carbonexaLogo from '../assets/carbonexa-logo.png';
 import { loadDocumentLibrary } from '../data/documentLibrary';
+import { getAuthenticatedUser } from '../services/authService';
+import { getAssistantConversationStorageKey, loadAssistantConversationState, saveAssistantConversationState } from '../services/assistantConversationService';
+import { getReportsWorkspacePath, normalizeRole, roleNavItems, roles } from '../services/rbac';
+import useActiveRole from '../hooks/useActiveRole';
+import { runRoleFunction } from '../services/roleFunctionRegistry';
+import './AIAssistant.css';
 
 const navigationPages = [
   { label: 'Dashboard', path: '/' },
+  { label: 'Intelligence', path: '/intelligence' },
   { label: 'Documents', path: '/documents' },
-  { label: 'Reports', path: '/reports' },
   { label: 'Analysis', path: '/analysis' },
+  { label: 'Shift Handover', path: '/shift-handover' },
   { label: 'Archives', path: '/archives' },
   { label: 'Settings', path: '/settings' },
   { label: 'Notifications', path: '/notifications' },
@@ -23,12 +27,18 @@ const searchStopWords = new Set([
   'search', 'show', 'the', 'to', 'where', 'which',
 ]);
 
-function getAssistantResponse(prompt) {
+function getAssistantResponse(prompt, role) {
   const normalizedPrompt = prompt.toLowerCase();
-  const destination = navigationPages.find((item) => (
-    normalizedPrompt.includes(item.label.toLowerCase())
-    && /\b(open|go|navigate|show|take me)\b/.test(normalizedPrompt)
-  ));
+  const roleNavigationPages = [
+    ...navigationPages,
+    { label: roles[role].reportsLabel, path: getReportsWorkspacePath(role) },
+  ];
+  const destination = roleNavigationPages
+    .filter((item) => roleNavItems[role].includes(item.path))
+    .find((item) => (
+      normalizedPrompt.includes(item.label.toLowerCase())
+      && /\b(open|go|navigate|show|take me)\b/.test(normalizedPrompt)
+    ));
 
   if (destination) {
     return { handled: true, text: `Open ${destination.label} to continue.`, destination };
@@ -63,19 +73,56 @@ function getAssistantResponse(prompt) {
   };
 }
 
+function createLocalId(prefix) {
+  const uniquePart = globalThis.crypto?.randomUUID?.()
+    || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return `${prefix}-${uniquePart}`;
+}
+
 function AIAssistant() {
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      sender: 'ai',
-      text: "Hello! I'm Carbonexa's mining and field-work assistant.\n\nI can search saved documents and navigate the workspace. Ask me about mining operations, geology, environmental monitoring, or reports when Gemini is connected.",
-      time: '10:24 AM',
-      localOnly: true,
-    }
-  ]);
+  const user = getAuthenticatedUser();
+  const activeRole = normalizeRole(user?.role);
+  const storageKey = getAssistantConversationStorageKey(user, activeRole);
+  return <AssistantWorkspace key={storageKey} activeRole={activeRole} storageKey={storageKey} />;
+}
+
+function AssistantWorkspace({ activeRole, storageKey }) {
+  const { activeRole: workMapRole, canAccess, hasFunction } = useActiveRole(activeRole);
+  const canQueryRag = canAccess('rag', 'read');
+  const reportGuidance = activeRole === 'mining_engineer'
+    ? { prompt: 'What should a mine design review cover?', summary: 'Review design assumptions, sequencing and production plans' }
+    : activeRole === 'geologist'
+    ? { prompt: 'What sections should I include in a geological survey report?', summary: 'Get guidance for surveys, boreholes and technical findings' }
+    : activeRole === 'compliance_reporting'
+      ? { prompt: 'What evidence should I include in an environmental compliance report?', summary: 'Get guidance for evidence, validation and regulatory submissions' }
+      : { prompt: 'How should I structure a monthly production report?', summary: 'Get guidance for production, operations and project results' };
+  const [conversationState, setConversationState] = useState(() => ({
+    storageKey,
+    ...loadAssistantConversationState(storageKey),
+  }));
   const [inputValue, setInputValue] = useState('');
+  const [conversationSearch, setConversationSearch] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [geminiConfigured, setGeminiConfigured] = useState(false);
+  const [geminiConfigured, setGeminiConfigured] = useState(null);
+  const inputRef = useRef(null);
+  const messages = conversationState.storageKey === storageKey
+    ? conversationState.conversations.find((conversation) => conversation.id === conversationState.activeId)?.messages || []
+    : [];
+  const currentMessages = messages.length > 0 ? messages : [{
+    id: 'welcome',
+    sender: 'ai',
+    text: `Hello! I can help with the ${roles[activeRole].shortLabel} workspace.\n\nI can search saved document names, categories and folders, and open pages available to your role. Gemini-generated answers are available when the service is connected.`,
+    time: 'Ready',
+    localOnly: true,
+  }];
+  const visibleConversations = conversationState.storageKey === storageKey
+    ? conversationState.conversations.filter((conversation) => conversation.title.toLowerCase().includes(conversationSearch.trim().toLowerCase()))
+    : [];
+
+  useEffect(() => {
+    if (conversationState.storageKey !== storageKey) return;
+    saveAssistantConversationState(storageKey, conversationState);
+  }, [conversationState, storageKey]);
 
   useEffect(() => {
     let active = true;
@@ -93,44 +140,69 @@ function AIAssistant() {
     };
   }, []);
 
-  const [recentChats] = useState([
-    { id: 1, title: 'Coal Production Analysis', desc: 'Compare production data of last 6...', date: '30 Sep 2026' },
-    { id: 2, title: 'Geological Survey Summary', desc: 'Summarize the latest geological r...', date: '28 Sep 2026' },
-    { id: 3, title: 'Environmental Impact', desc: 'Generate EIA summary for North...', date: '28 Sep 2026' },
-    { id: 4, title: 'Mine-wise Comparison', desc: 'Show output trend for all mines', date: '26 Sep 2026' },
-    { id: 5, title: 'Report Draft - Bokaro Project', desc: 'Create a detailed production report', date: '24 Sep 2026' },
-  ]);
-
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!inputValue.trim() || isSending) return;
     const prompt = inputValue.trim();
-    const localResponse = getAssistantResponse(prompt);
+    const localResponse = getAssistantResponse(prompt, activeRole);
 
     const userMsg = {
-      id: Date.now(),
+      id: createLocalId('message'),
       sender: 'user',
       text: prompt,
-      time: 'Just now',
+      time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       localOnly: localResponse.handled,
     };
-
-    setMessages((currentMessages) => [...currentMessages, userMsg]);
+    const conversationId = conversationState.activeId || createLocalId('conversation');
+    const startingMessages = currentMessages;
+    const saveMessages = (nextMessages) => {
+      setConversationState((currentState) => {
+        if (currentState.storageKey !== storageKey) return currentState;
+        const existing = currentState.conversations.find((conversation) => conversation.id === conversationId);
+        const title = existing?.title || (prompt.length > 56 ? `${prompt.slice(0, 53).trimEnd()}…` : prompt);
+        const updatedConversation = {
+          id: conversationId,
+          title,
+          updatedAt: new Date().toISOString(),
+          messages: nextMessages,
+        };
+        const conversations = [updatedConversation, ...currentState.conversations.filter((conversation) => conversation.id !== conversationId)]
+          .slice(0, 30);
+        return { ...currentState, conversations, activeId: conversationId };
+      });
+    };
     setInputValue('');
+
+    if (!canQueryRag) {
+      return;
+    }
+    const ragFn = hasFunction('queryTroubleshootingRag')
+      ? 'queryTroubleshootingRag'
+      : hasFunction('querySopRag')
+        ? 'querySopRag'
+        : hasFunction('getGradeControlPrompts')
+          ? 'getGradeControlPrompts'
+          : null;
+    if (ragFn) {
+      runRoleFunction(workMapRole.id, ragFn, {
+        question: prompt,
+        topic: prompt,
+      });
+    }
 
     if (localResponse.handled) {
       const assistantResponse = { ...localResponse };
       delete assistantResponse.handled;
-      setMessages((currentMessages) => [...currentMessages, {
-        id: Date.now() + 1,
+      saveMessages([...startingMessages, userMsg, {
+        id: createLocalId('message'),
         sender: 'ai',
         ...assistantResponse,
-        time: 'Just now',
+        time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       }]);
       return;
     }
 
-    const history = messages
+    const history = startingMessages
       .filter((message) => (
         !message.localOnly
         && !message.files
@@ -143,12 +215,13 @@ function AIAssistant() {
         text: message.text,
       }));
 
+    saveMessages([...startingMessages, userMsg]);
     setIsSending(true);
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: prompt, history }),
+        body: JSON.stringify({ message: prompt, history, role: activeRole }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
@@ -165,20 +238,20 @@ function AIAssistant() {
         throw new Error('The AI service returned an invalid response. Please try again.');
       }
 
-      setMessages((currentMessages) => [...currentMessages, {
-        id: Date.now() + 1,
+      saveMessages([...startingMessages, userMsg, {
+        id: createLocalId('message'),
         sender: 'ai',
         text: result.text.trim(),
-        time: 'Just now',
+        time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       }]);
     } catch (error) {
-      setMessages((currentMessages) => [...currentMessages, {
-        id: Date.now() + 1,
+      saveMessages([...startingMessages, userMsg, {
+        id: createLocalId('message'),
         sender: 'ai',
         text: error instanceof TypeError
           ? 'The Carbonexa backend is unavailable. Check that the frontend and API are running, then try again.'
           : error.message || 'Gemini could not answer just now. Please try again.',
-        time: 'Just now',
+        time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       }]);
     } finally {
       setIsSending(false);
@@ -187,285 +260,200 @@ function AIAssistant() {
 
   const handleQuickPrompt = (promptText) => {
     setInputValue(promptText);
+    inputRef.current?.focus();
   };
 
   const handleNewChat = () => {
-    setMessages([
-      {
-        id: Date.now(),
-        sender: 'ai',
-        text: "New chat started! How can I assist you with your mining and environmental data today?",
-        time: 'Just now',
-        localOnly: true,
-      }
-    ]);
+    setConversationState((currentState) => currentState.storageKey === storageKey
+      ? { ...currentState, activeId: null }
+      : currentState);
   };
 
+  const selectConversation = (conversationId) => {
+    if (isSending) return;
+    setConversationState((currentState) => currentState.storageKey === storageKey
+      ? { ...currentState, activeId: conversationId }
+      : currentState);
+  };
+
+  const suggestedPrompts = [
+    { title: 'Find a safety file', detail: 'Search the saved document library', prompt: 'Find a safety file', icon: FolderSearch, tag: 'Saved files' },
+    { title: roles[activeRole].reportsLabel, detail: 'Open your role-specific reporting page', prompt: `Open ${roles[activeRole].reportsLabel}`, icon: Edit3, tag: 'Workspace' },
+    { title: 'Get report guidance', detail: reportGuidance.summary, prompt: reportGuidance.prompt, icon: BarChart2, tag: 'Gemini' },
+  ];
+
   return (
-    <div className="workspace-page assistant-page" style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto', position: 'relative' }}>
-      
-      {/* Breadcrumb & Header Banner */}
-      <div style={{ marginBottom: '20px' }}>
-        <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
-          Home &gt; <span style={{ color: '#0f172a', fontWeight: '500' }}>AI Assistant</span>
+    <main className="workspace-page assistant-page">
+      <header className="assistant-page-heading workspace-photo-hero">
+        <div>
+          <span className="assistant-page-eyebrow"><Sparkles size={14} aria-hidden="true" /> WORKSPACE INTELLIGENCE</span>
+          <h1>AI Assistant</h1>
+          <p>Search saved files, open the right workspace, or ask a mining question.</p>
         </div>
-        
-        <div className="workspace-banner assistant-banner" style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', borderRadius: '12px', padding: '24px 32px', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.2)' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-              <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>CARBONEXA AI Assistant</h1>
-              <span style={{ background: 'rgba(255,255,255,0.2)', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: '600' }}>Beta</span>
+        <div className="assistant-page-status">
+          <span className={`assistant-connection-status${geminiConfigured ? ' is-connected' : geminiConfigured === null ? ' is-checking' : ''}`} role="status" aria-live="polite">
+            <i aria-hidden="true" />
+            {geminiConfigured === null ? 'Checking Gemini' : geminiConfigured ? 'Gemini connected' : 'Gemini not connected'}
+          </span>
+          <span className="assistant-role-context"><ShieldCheck size={14} aria-hidden="true" /> {roles[activeRole].shortLabel}</span>
+        </div>
+      </header>
+
+      <div className="assistant-workbench-grid">
+        <section className="assistant-chat-panel" aria-label="Carbonexa assistant chat">
+          <header className="assistant-chat-header">
+            <span className="assistant-chat-avatar"><img src={carbonexaLogo} alt="" /></span>
+            <div className="assistant-chat-heading">
+              <h2>Carbonexa Assistant</h2>
+              <p>{geminiConfigured ? 'Ask a question or search the saved document library.' : geminiConfigured === null ? 'Checking AI availability; file search and workspace navigation are ready.' : 'Document search and workspace navigation are available. Gemini answers need a connection.'}</p>
             </div>
-            <p style={{ fontSize: '13px', margin: 0, opacity: 0.9, maxWidth: '600px' }}>
-              Search saved documents, navigate the workspace, and ask mining and field-work questions.
-            </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Bot size={48} color="#e0f2fe" opacity={0.8} />
-          </div>
-        </div>
-      </div>
+            <button className="assistant-new-chat" type="button" onClick={handleNewChat} disabled={isSending}>
+              <Plus size={15} aria-hidden="true" /> New chat
+            </button>
+          </header>
 
-      {/* Top Capability Cards */}
-      <div className="assistant-capability-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px', marginBottom: '24px' }}>
-        
-        <div onClick={() => handleQuickPrompt("Find a safety file")} style={{ background: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
-          <div className="assistant-capability-icon" style={{ background: '#e0f2fe', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7' }}>
-            <FolderSearch size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Find a File</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Search by name, category, or folder</div>
-          </div>
-        </div>
-
-        <div onClick={() => handleQuickPrompt("Compare coal production of last 6 months")} style={{ background: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
-          <div className="assistant-capability-icon" style={{ background: '#dcfce7', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#16a34a' }}>
-            <BarChart2 size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Analyze Data</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Find trends, patterns and comparisons</div>
-          </div>
-        </div>
-
-        <div onClick={() => handleQuickPrompt("Identify current environmental risks and opportunities")} style={{ background: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
-          <div className="assistant-capability-icon" style={{ background: '#fef3c7', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
-            <Lightbulb size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Generate Insights</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Identify risks, opportunities and recommendations</div>
-          </div>
-        </div>
-
-        <div onClick={() => handleQuickPrompt("Create resource distribution charts and dashboards")} style={{ background: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
-          <div className="assistant-capability-icon" style={{ background: '#fae8ff', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9333ea' }}>
-            <PieChart size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Visualize Data</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Create charts, maps and dashboards</div>
-          </div>
-        </div>
-
-        <div onClick={() => handleQuickPrompt("Draft a detailed production and safety report")} style={{ background: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px', cursor: 'pointer' }}>
-          <div className="assistant-capability-icon" style={{ background: '#fee2e2', width: '32px', height: '32px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626' }}>
-            <Edit3 size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Draft Report</div>
-            <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Generate complete reports with AI assistance</div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Main Grid: Chat Workspace (Left) & Quick Actions/Recent Chats (Right) */}
-      <div className="assistant-chat-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px' }}>
-        
-        {/* Chat Box */}
-        <div className="assistant-chat-panel" style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', height: '620px' }}>
-          
-          {/* Chat Header */}
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <div className="assistant-chat-avatar" style={{ background: '#0284c7', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                <Bot size={18} />
-              </div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>Chat with CARBONEXA AI</div>
-                <div style={{ fontSize: '11px', color: geminiConfigured ? '#16a34a' : '#b7791f', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', background: geminiConfigured ? '#16a34a' : '#d69e2e', borderRadius: '50%' }}></span>
-                  {geminiConfigured ? 'Google Gemini key configured · mining and field-work assistance' : 'Add a Gemini API key for AI-generated answers'}
+          <div className="assistant-message-list" role="log" aria-label="Conversation messages" aria-live="polite" aria-busy={isSending}>
+            {currentMessages.map((msg) => (
+              <article className={`assistant-message${msg.sender === 'user' ? ' is-user' : ''}`} key={msg.id}>
+                {msg.sender !== 'user' && <span className="assistant-message-avatar"><img src={carbonexaLogo} alt="" /></span>}
+                <div className="assistant-message-content">
+                  <span className="assistant-message-author">{msg.sender === 'user' ? 'You' : 'Carbonexa'}</span>
+                  <div className="assistant-message-bubble">
+                    <p>{msg.text}</p>
+                    {msg.destination && (
+                      <Link className="assistant-response-link" to={msg.destination.path}>
+                        Open {msg.destination.label} <ArrowUpRight size={14} aria-hidden="true" />
+                      </Link>
+                    )}
+                    {msg.files?.map((file) => (
+                      <Link className="assistant-file-result" key={file.id} to={`/documents?search=${encodeURIComponent(file.name)}`}>
+                        <span className="assistant-file-icon"><Database size={15} aria-hidden="true" /></span>
+                        <span><strong>{file.name}</strong><small>{file.folderExists ? file.folder : 'Folder no longer exists'} · {file.category} · {file.size}</small></span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </Link>
+                    ))}
+                  </div>
+                  <time className="assistant-message-time">{msg.time}</time>
                 </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button
-                disabled={isSending}
-                onClick={handleNewChat}
-                style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: '600', color: '#334155', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-              >
-                <Plus size={14} /> New Chat
-              </button>
-              <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b' }}>
-                <MoreVertical size={16} />
-              </button>
-            </div>
-          </div>
-
-          {/* Messages Container */}
-          <div className="assistant-message-list" aria-live="polite" aria-busy={isSending} style={{ flex: 1, padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', background: '#fafbfc' }}>
-            {messages.map((msg) => (
-              <div 
-                key={msg.id} 
-                style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  alignItems: msg.sender === 'user' ? 'flex-end' : 'flex-start' 
-                }}
-              >
-                <div className={`assistant-message-bubble${msg.sender === 'user' ? ' is-user' : ''}`} style={{
-                  maxWidth: '80%', 
-                  padding: '12px 16px', 
-                  borderRadius: msg.sender === 'user' ? '12px 12px 0 12px' : '12px 12px 12px 0', 
-                  background: msg.sender === 'user' ? '#0284c7' : '#fff', 
-                  color: msg.sender === 'user' ? '#fff' : '#0f172a',
-                  fontSize: '13px',
-                  whiteSpace: 'pre-line',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.02)'
-                }}>
-                  {msg.text}
-                  {msg.destination && (
-                    <Link className="assistant-result-link" to={msg.destination.path}>
-                      Go to {msg.destination.label}
-                    </Link>
-                  )}
-                  {msg.files?.map((file) => (
-                    <Link
-                      className="assistant-file-result"
-                      key={file.id}
-                      to={`/documents?search=${encodeURIComponent(file.name)}`}
-                    >
-                      <strong>{file.name}</strong>
-                      <span>{file.folderExists ? file.folder : 'Folder no longer exists'} · {file.category} · {file.size}</span>
-                    </Link>
-                  ))}
-                </div>
-                <span style={{ fontSize: '10px', color: '#94a3b8', marginTop: '4px' }}>{msg.time}</span>
-              </div>
+              </article>
             ))}
             {isSending && (
-              <div role="status" style={{ alignSelf: 'flex-start', padding: '10px 14px', borderRadius: '12px 12px 12px 0', color: '#64748b', background: '#fff', fontSize: '12px' }}>
+              <div className="assistant-thinking" role="status">
+                <span className="assistant-thinking-dots" aria-hidden="true"><i /><i /><i /></span>
                 Gemini is preparing a response…
               </div>
             )}
           </div>
 
-          {/* Suggestion Chips */}
-          <div className="assistant-suggestion-buttons" style={{ padding: '10px 20px', background: '#fff', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '8px', overflowX: 'auto' }}>
-            <button onClick={() => handleQuickPrompt("Find a safety file")} style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#16a34a', padding: '5px 10px', borderRadius: '16px', fontSize: '11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              📁 Find safety files
-            </button>
-            <button onClick={() => handleQuickPrompt("Compare coal production of last 6 months")} style={{ background: '#e0f2fe', border: '1px solid #bae6fd', color: '#0284c7', padding: '5px 10px', borderRadius: '16px', fontSize: '11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              📊 Compare coal production of last 6 months
-            </button>
-            <button onClick={() => handleQuickPrompt("Show mine-wise output trend")} style={{ background: '#fef3c7', border: '1px solid #fde68a', color: '#d97706', padding: '5px 10px', borderRadius: '16px', fontSize: '11px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-              📈 Show mine-wise output trend
-            </button>
-          </div>
-
-          {/* Input Bar */}
-          <form className="assistant-chat-input" onSubmit={handleSendMessage} style={{ padding: '16px 20px', background: '#fff', borderTop: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '8px 12px', gap: '10px' }}>
-              <input 
-                type="text" 
-                placeholder="Ask about mining, geology, reports, or find a saved file..."
+          <div className="assistant-composer-area">
+            <form className="assistant-chat-input" onSubmit={handleSendMessage}>
+              <label className="assistant-sr-only" htmlFor="assistant-message-input">Message Carbonexa Assistant</label>
+              <textarea
+                ref={inputRef}
+                id="assistant-message-input"
+                rows={2}
+                placeholder="Ask about mining, geology, reports, or find a saved file…"
                 value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '13px', width: '100%', color: '#0f172a' }}
+                onChange={(event) => setInputValue(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                disabled={isSending || !canQueryRag}
               />
-              <button type="submit" disabled={isSending} aria-label="Send message" style={{ background: '#0284c7', border: 'none', width: '32px', height: '32px', borderRadius: '6px', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: isSending ? 'wait' : 'pointer', opacity: isSending ? 0.65 : 1, flexShrink: 0 }}>
-                <Send size={15} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: '#64748b' }}>
-              <div style={{ display: 'flex', gap: '16px' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}><Paperclip size={14} color="#0284c7" /> Attach</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}><Database size={14} color="#0284c7" /> Use Project Data</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}><Globe size={14} color="#0284c7" /> Web Search</span>
+              <div className="assistant-composer-footer">
+                <span>Enter to send <b>·</b> Shift + Enter for a new line</span>
+                <button type="submit" disabled={isSending || !canQueryRag || !inputValue.trim()} aria-label="Send message">
+                  {isSending ? <span className="assistant-send-spinner" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
+                  <span>{isSending ? 'Sending' : 'Send'}</span>
+                </button>
               </div>
-            </div>
-          </form>
-
-        </div>
-
-        {/* Right Sidebar: Quick Actions & Recent Chats */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          
-          {/* Quick Actions Card */}
-          <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Quick Actions</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              
-              <div onClick={() => handleQuickPrompt("Summarize document")} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '12px', borderRadius: '6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <FolderSearch size={16} color="#0284c7" />
-                <span style={{ fontSize: '12px', fontWeight: '600', color: '#0f172a' }}>Find a File</span>
-              </div>
-
-              <div onClick={() => handleQuickPrompt("Analyze dataset")} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '12px', borderRadius: '6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <BarChart2 size={16} color="#16a34a" />
-                <span style={{ fontSize: '12px', fontWeight: '600', color: '#0f172a' }}>Analyze Dataset</span>
-              </div>
-
-              <div onClick={() => handleQuickPrompt("Generate visualizations")} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '12px', borderRadius: '6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <PieChart size={16} color="#9333ea" />
-                <span style={{ fontSize: '12px', fontWeight: '600', color: '#0f172a' }}>Generate Visuals</span>
-              </div>
-
-              <div onClick={() => handleQuickPrompt("Create report")} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '12px', borderRadius: '6px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <Edit3 size={16} color="#dc2626" />
-                <span style={{ fontSize: '12px', fontWeight: '600', color: '#0f172a' }}>Create Report</span>
-              </div>
-
-            </div>
+            </form>
+            <p className="assistant-composer-note">AI answers are generated only when Gemini is connected. Check operational or compliance decisions against source records.</p>
           </div>
+        </section>
 
-          {/* Recent Chats Card */}
-          <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Recent Chats</span>
-              <span style={{ fontSize: '12px', color: '#0284c7', fontWeight: '500', cursor: 'pointer' }}>View All</span>
+        <aside className="assistant-tools-column" aria-label="Assistant tools and prompts">
+          <section className="assistant-role-card">
+            <span className="assistant-role-card-icon"><ShieldCheck size={17} aria-hidden="true" /></span>
+            <div>
+              <span className="assistant-panel-eyebrow">ACTIVE WORKSPACE</span>
+              <h2>{roles[activeRole].shortLabel}</h2>
+              <p>Suggestions and workspace links follow this role.</p>
             </div>
+            <Check size={16} aria-label="Role context active" />
+          </section>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {recentChats.map((chat) => (
-                <div 
-                  key={chat.id} 
-                  onClick={() => handleQuickPrompt(`Tell me more about ${chat.title}`)}
-                  style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '8px', borderRadius: '6px', background: '#f8fafc', border: '1px solid #f1f5f9', cursor: 'pointer' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', overflow: 'hidden' }}>
-                    <Bot size={15} color="#0284c7" style={{ marginTop: '2px', flexShrink: 0 }} />
-                    <div style={{ overflow: 'hidden' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '600', color: '#0f172a', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{chat.title}</div>
-                      <div style={{ fontSize: '10px', color: '#64748b', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{chat.desc}</div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '10px', color: '#94a3b8', flexShrink: 0, marginLeft: '6px' }}>{chat.date}</span>
-                </div>
+          <section className="assistant-history-card" aria-label="Saved conversations">
+            <div className="assistant-section-title">
+              <div><span className="assistant-panel-eyebrow">CHAT HISTORY</span><h2>Saved conversations <span>{visibleConversations.length}</span></h2></div>
+            </div>
+            <label className="assistant-history-search">
+              <Search size={14} aria-hidden="true" />
+              <span className="assistant-sr-only">Search saved conversations</span>
+              <input
+                type="search"
+                value={conversationSearch}
+                onChange={(event) => setConversationSearch(event.target.value)}
+                placeholder="Search your chats"
+                aria-label="Search saved conversations"
+              />
+            </label>
+            {visibleConversations.length ? (
+              <div className="assistant-history-list">
+                {visibleConversations.map((conversation) => (
+                  <button
+                    className={`assistant-history-item${conversation.id === conversationState.activeId ? ' is-active' : ''}`}
+                    type="button"
+                    key={conversation.id}
+                    onClick={() => selectConversation(conversation.id)}
+                    disabled={isSending}
+                    aria-current={conversation.id === conversationState.activeId ? 'true' : undefined}
+                  >
+                    <span className="assistant-history-item-icon"><MessageSquare size={14} aria-hidden="true" /></span>
+                    <span className="assistant-history-item-copy">
+                      <strong>{conversation.title}</strong>
+                      <small>{new Date(conversation.updatedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="assistant-history-empty">{conversationSearch.trim() ? 'No saved chats match that search.' : 'Chats you start here will be saved for this role.'}</p>
+            )}
+            <p className="assistant-history-note">Saved locally in this browser and separated by role.</p>
+          </section>
+
+          <section className="assistant-tools-card">
+            <div className="assistant-section-title">
+              <div><span className="assistant-panel-eyebrow">AVAILABLE HERE</span><h2>What I can do</h2></div>
+            </div>
+            <div className="assistant-tool-list">
+              <article><span><FolderSearch size={16} aria-hidden="true" /></span><div><strong>Search saved files</strong><small>Match filenames, categories and folders.</small></div><Check size={14} aria-hidden="true" /></article>
+              <article><span><ArrowUpRight size={16} aria-hidden="true" /></span><div><strong>Navigate the workspace</strong><small>Open pages available to your role.</small></div><Check size={14} aria-hidden="true" /></article>
+              <article className={geminiConfigured ? 'is-available' : 'is-unavailable'}><span><Sparkles size={16} aria-hidden="true" /></span><div><strong>Answer mining questions</strong><small>{geminiConfigured ? 'Gemini is ready to respond.' : 'Connect Gemini to enable generated answers.'}</small></div><i aria-label={geminiConfigured ? 'Available' : 'Unavailable'} /></article>
+            </div>
+          </section>
+
+          <section className="assistant-suggestions-card">
+            <div className="assistant-section-title">
+              <div><span className="assistant-panel-eyebrow">START WITH A PROMPT</span><h2>Suggested for you</h2></div>
+            </div>
+            <div className="assistant-suggestion-list">
+              {suggestedPrompts.map(({ title, detail, prompt, icon: Icon, tag }) => (
+                <button className="assistant-suggestion-card" key={`side-${title}`} type="button" onClick={() => handleQuickPrompt(prompt)} disabled={isSending}>
+                  <span className="assistant-suggestion-icon"><Icon size={16} aria-hidden="true" /></span>
+                  <span className="assistant-suggestion-copy"><strong>{title}</strong><small>{detail}</small></span>
+                  <span className="assistant-suggestion-tag">{tag}</span>
+                </button>
               ))}
             </div>
-          </div>
-
-        </div>
-
+          </section>
+        </aside>
       </div>
-
-    </div>
+    </main>
   );
 }
 

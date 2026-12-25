@@ -9,6 +9,8 @@ import { defaultFiles, defaultFolders, loadDocumentLibrary, saveDocumentLibrary 
 import { projectService } from '../services/projectService';
 import { dataMode } from '../config/api';
 import { documentService } from '../services/documentService';
+import useActiveRole from '../hooks/useActiveRole';
+import { runRoleFunction } from '../services/roleFunctionRegistry';
 import { parseXlsxPreviewRows } from '../utils/projectCsv';
 import './Documents.css';
 
@@ -108,6 +110,8 @@ const loadDocumentProjectContext = () => {
 };
 
 function Documents() {
+  const { activeRole, canAccess, hasFunction } = useActiveRole();
+  const canWriteDocuments = canAccess('ocr', 'write');
   const [searchParams, setSearchParams] = useSearchParams();
   const [initialLibrary] = useState(loadDocumentLibrary);
   const [projectContext] = useState(loadDocumentProjectContext);
@@ -403,6 +407,10 @@ function Documents() {
   };
 
   const openUploadDialog = (folder = activeFolderFilter || folders[0]?.name || '') => {
+    if (!canWriteDocuments) {
+      showToast('Your active role has read-only document access.');
+      return;
+    }
     setUploadTargetFolder(folder);
     setSelectedUploadFiles([]);
     setFileNameInput('');
@@ -417,6 +425,10 @@ function Documents() {
 
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
+    if (!canWriteDocuments) {
+      setUploadError('Your active role does not have document upload permission.');
+      return;
+    }
     if (!selectedUploadFiles.length || !uploadTargetFolder || !folders.some((folder) => folder.name === uploadTargetFolder)
       || (selectedUploadFiles.length === 1 && !fileNameInput.trim()) || !uploadMetadata.category) {
       setUploadError('Choose valid file(s), a folder, a category, and a title for a single file.');
@@ -449,6 +461,31 @@ function Documents() {
         };
         const savedDocument = await documentService.uploadDocument(file, metadata, { signal: controller.signal });
         if (uploadRunRef.current !== runId) return;
+        const uploadRoleFn = hasFunction('uploadAssayOrCorePdf')
+          ? 'uploadAssayOrCorePdf'
+          : hasFunction('uploadBlastDesignSheet')
+            ? 'uploadBlastDesignSheet'
+            : hasFunction('uploadGeotechInspection')
+              ? 'uploadGeotechInspection'
+              : hasFunction('uploadLabAssayBatch')
+                ? 'uploadLabAssayBatch'
+                : hasFunction('uploadMaintenanceManual')
+                  ? 'uploadMaintenanceManual'
+                  : hasFunction('uploadSafetyAuditDoc')
+                    ? 'uploadSafetyAuditDoc'
+                    : hasFunction('uploadHandwrittenShiftLog')
+                      ? 'uploadHandwrittenShiftLog'
+                      : hasFunction('uploadSurveyBoundary')
+                        ? 'uploadSurveyBoundary'
+                        : null;
+        if (uploadRoleFn) {
+          runRoleFunction(activeRole.id, uploadRoleFn, {
+            file,
+            files: uploadRoleFn === 'uploadLabAssayBatch' ? [file] : undefined,
+            imageFile: uploadRoleFn === 'uploadHandwrittenShiftLog' ? file : undefined,
+            format: getExtension(file.name) || 'pdf',
+          });
+        }
         createdDocuments.push(savedDocument);
         uploadCreatedCountRef.current += 1;
         setFiles((currentFiles) => [savedDocument, ...currentFiles]);
@@ -707,7 +744,7 @@ function Documents() {
           )}
         </div>
 
-        <div className="documents-heading-content" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div className="documents-heading-content workspace-photo-hero" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#0f172a', margin: '0 0 4px 0' }}>
               {activeFolderFilter ? activeFolderFilter : 'Documents & Files'}
@@ -731,6 +768,7 @@ function Documents() {
 
             <button 
               onClick={() => setIsNewFolderOpen(true)}
+              disabled={!canWriteDocuments}
               style={{ background: '#fff', color: '#334155', border: '1px solid #cbd5e1', padding: '9px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
             >
               <Folder size={16} color="#0284c7" /> New Folder
@@ -739,7 +777,7 @@ function Documents() {
             <button 
               className="workspace-primary-action"
               onClick={() => openUploadDialog()}
-              disabled={folders.length === 0}
+              disabled={folders.length === 0 || !canWriteDocuments}
               style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '9px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
             >
               <Upload size={16} /> Upload File
@@ -779,6 +817,7 @@ function Documents() {
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                       {/* Plus Button to add file directly to this folder */}
                       <button 
+                        disabled={!canWriteDocuments}
                         onClick={(e) => {
                           e.stopPropagation();
                           openUploadDialog(folder.name);
@@ -789,6 +828,7 @@ function Documents() {
                         <Plus size={16} />
                       </button>
                       <button 
+                        disabled={!canWriteDocuments}
                         onClick={(e) => handleDeleteFolder(e, folder.name)} 
                         title="Delete folder"
                         style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: '4px' }}
@@ -1153,6 +1193,25 @@ function Documents() {
                 <span>{selectedUploadFiles.length ? `${selectedUploadFiles.length} file(s) selected` : 'Drop documents here or click to browse'}</span>
                 <small>PDF, Excel, Word, CSV, ZIP, or image · Maximum 25 MB per file</small>
               </label>
+
+              <div className="documents-processing-pipeline" role="group" aria-label="Document intake pipeline">
+                <div className={`documents-pipeline-step${selectedUploadFiles.length ? ' is-complete' : ''}`}>
+                  <span>01</span>
+                  <div><strong>Select files</strong><small>{selectedUploadFiles.length ? `${selectedUploadFiles.length} selected` : 'Waiting for files'}</small></div>
+                </div>
+                <div className={`documents-pipeline-step${selectedUploadFiles.length ? ' is-complete' : ''}`}>
+                  <span>02</span>
+                  <div><strong>Validate</strong><small>{selectedUploadFiles.length ? 'Type and size passed' : 'Checks file type and size'}</small></div>
+                </div>
+                <div className={`documents-pipeline-step${uploadProgress !== null && uploadProgress < 100 ? ' is-active' : ''}${uploadProgress === 100 ? ' is-complete' : ''}`}>
+                  <span>03</span>
+                  <div><strong>Register</strong><small>{uploadProgress !== null ? `${uploadProgress}%` : 'Save to document library'}</small></div>
+                </div>
+                <div className="documents-pipeline-step is-unavailable" aria-disabled="true">
+                  <span>04</span>
+                  <div><strong>AI extraction</strong><small>Processing service not connected</small></div>
+                </div>
+              </div>
 
               {selectedUploadFiles.length > 0 && (
                 <ul className="documents-upload-file-list" aria-label="Selected upload files">

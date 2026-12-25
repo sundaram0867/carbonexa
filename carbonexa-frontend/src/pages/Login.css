@@ -173,6 +173,19 @@
   box-shadow: 0 2px 7px rgba(27, 63, 67, 0.1);
 }
 
+.login-role-select {
+  width: 100%;
+  min-height: 42px;
+  margin: 0 0 17px;
+  padding: 8px 11px;
+  border: 1px solid #d5e2e0;
+  border-radius: 8px;
+  color: #294858;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
 .login-form {
   display: flex;
   flex-direction: column;
@@ -405,5 +418,97 @@
 
   .login-access-note {
     font-size: 9px;
+  }
+}
+
+/* Keep the signed-out screen in step with the saved workspace theme. */
+.login-page.dark-mode {
+  color: #e4edf4;
+  background: #12191d;
+  color-scheme: dark;
+}
+
+.login-page.dark-mode .login-panel {
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(49, 117, 103, 0.17), transparent 38%),
+    #12191d;
+}
+
+.login-page.dark-mode .login-brand-dark,
+.login-page.dark-mode .login-heading h2 {
+  color: #e4edf4;
+}
+
+.login-page.dark-mode .login-heading p,
+.login-page.dark-mode .login-remember {
+  color: #a4b5c3;
+}
+
+.login-page.dark-mode .login-role-picker {
+  border-color: #344858;
+  background: #17242c;
+}
+
+.login-page.dark-mode .login-role-picker button {
+  color: #a4b5c3;
+}
+
+.login-page.dark-mode .login-role-picker button.is-selected {
+  color: #a9efd0;
+  background: #263b43;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+.login-page.dark-mode .login-role-select,
+.login-page.dark-mode .login-form > input,
+.login-page.dark-mode .login-password-wrap input {
+  border-color: #405866;
+  color: #e4edf4;
+  background: #172530;
+}
+
+.login-page.dark-mode .login-role-select option {
+  color: #e4edf4;
+  background: #172530;
+}
+
+.login-page.dark-mode .login-form > label,
+.login-page.dark-mode .login-password-label label {
+  color: #c8d5dd;
+}
+
+.login-page.dark-mode .login-password-toggle {
+  color: #a4b5c3;
+}
+
+.login-page.dark-mode .login-message {
+  border-color: #3d655a;
+  color: #c5e9db;
+  background: #1c3934;
+}
+
+.login-page.dark-mode .login-access-note {
+  color: #a4b5c3;
+}
+
+.login-page.dark-mode .login-legal {
+  color: #8fa1ad;
+}
+
+@media (max-width: 620px) {
+  .login-page.dark-mode {
+    background:
+      linear-gradient(rgba(7, 20, 27, 0.88), rgba(7, 20, 27, 0.88)),
+      var(--login-story-image) center / cover fixed;
+  }
+
+  .login-page.dark-mode .login-brand-dark {
+    color: #f2f8fa;
+  }
+
+  .login-page.dark-mode .login-card {
+    border-color: rgba(208, 225, 232, 0.2);
+    background: rgba(22, 34, 41, 0.97);
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.38);
   }
 }

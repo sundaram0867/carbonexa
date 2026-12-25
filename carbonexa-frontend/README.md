@@ -17,14 +17,35 @@ If you are developing a production application, we recommend using TypeScript wi
 
 ## Project workspace and dashboard data
 
-Create and manage mining project profiles in **Projects**. Profiles include project ID, mine and commodity details, location, operating company, reserves, production target, estimated cost, and dates. The project directory supports search, filters, sorting, grid/table views, pagination, archive/restore, CSV export, and CSV/XLSX import. Select **View** to open a project workspace with project-scoped geology, GIS, production, documents, environmental, safety, finance, task, milestone, and team modules.
+Create and manage mining project profiles in **Projects**. Profiles include project ID, mine and commodity details, location, operating company, reserves, production target, estimated cost, and dates. The project directory supports search, filters, sorting, grid/table views, pagination, archive/restore, CSV export, and CSV/XLSX import. Select **View** to open a project workspace whose modules are filtered by role: engineers manage production plans and tasks, geologists manage geology and GIS records, and operations managers manage production, safety, environment, and finance.
 
-The Projects summary cards and dashboard portfolio KPIs are calculated from non-archived project profiles. Dashboard production/environment charts, report rows, and mine-map markers remain illustrative sample data and are not connected to project profiles, live mine systems, or operational sensors. Do not use sample data for operational or production decisions.
+The Projects summary cards and Dashboard portfolio indicators are calculated from non-archived project profiles. Dashboard targets and cost estimates summarize project profiles. Engineering, geology, operations, and compliance each have a distinct role workspace and report register; cross-site analytics and dispatch monitoring belong to Operations. GIS exploration belongs to the role-specific **Geology & GIS** workspace. Illustrative data is labeled and is not connected to live mine systems or operational sensors.
+
+### Role-specific workspaces
+
+- **Mining Engineer:** mine design assumptions, project readiness, saved production schedules, tasks, milestones, and Engineering Reports.
+- **Geologist:** borehole and strata records, geological interpretation, GIS layers, and Geology Reports.
+- **Operational Manager:** production and fleet indicators, operational reviews, shift handover, and Operations Reports.
+- **Technical & Compliance Officer:** obligations, inspections, environmental evidence, corrective actions, audit readiness, and Compliance Reports. Compliance is a separate review and evidence workflow; it is not part of the engineer workspace.
+
+## Mining intelligence and role previews
+
+The role-aware **Geology & GIS** workspace owns the geological map, natural-language GIS queries, borehole/strata exploration, and spatial presets. Switch between **Open-Cast Ore Block A** and **Multi-Seam Block B** to explore synthetic GeoJSON sector polygons and sample production and environmental telemetry. Gemini interprets GIS prompts into validated filters; uncertain prompts return refinement suggestions, and provider errors are shown without applying guessed filters. Filtered sectors are highlighted and the full map focuses on matching bounds. Only the query text is sent for interpretation; Gemini does not receive or analyze the sample mine records.
+
+The Operations Manager also has a **Shift Handover** page at `/shift-handover`. It records shift leads, production and dispatch totals, equipment condition, completed and pending work, safety observations, and incoming-shift acknowledgment. The log is scoped to the selected project and saved in this browser; it can be filtered and exported as CSV. It is a prototype workflow and does not synchronize between devices or connect to a mine control system.
+
+Geology & GIS includes local layer toggles, searchable borehole selection, map highlighting, and a detail panel using the fields present in the selected sample dataset. These sample records have no separate mine-boundary geometry or linked source-document references. The selected project's existing geology and GIS records can also be explored through the project resource services when those records are available.
+
+**Intelligence** is the Geologist's GIS workbench and the Operations Manager's threshold/what-if view. Compliance monitoring and evidence checks stay in the dedicated **Compliance Workspace** and Compliance Reports; formal report creation, review, and export are scoped to each role's report register. Validation warnings, sample-record provenance, confidence/verification labels, reviewer state, and the report audit trail are included in CSV, JSON, and printable/PDF previews. Compliance reviewers can mark each evidence item reviewed before recording a demo sign-off. Report, review, export, and sign-off events are recorded in browser-local audit history; they are not immutable or shared audit records.
+
+GIS queries can be saved as categorized browser-local presets, edited, rerun, and exported with their matching sector/borehole results and provenance. Environmental alert thresholds are configurable in **Settings → Intelligence**; alerts and resolution history are derived from synthetic sample telemetry and stored in this browser. Scenario sliders immediately recalculate output, dispatch, estimated emissions, and a sample risk index; users can edit baseline and simulated comparison values, then name, load, rename, delete, and compare up to two scenario snapshots from browser storage. Edits and snapshots are browser-local and are not shared across accounts or devices. Permanent shared scenario storage requires a backend persistence service with authenticated, role-appropriate access; no such endpoint is currently connected. None of these features writes to a live mine system or changes the source dataset.
+
+The header role switcher previews Mining Engineer, Geologist, Operational Manager, and Technical & Compliance Officer experiences. The demo onboarding form accepts the bundled demo account credentials and stores its selected role and organization in the browser. Existing `engineer_geologist` demo sessions are mapped to Geologist. `api/schema.sql` defines the intended SQLite user shape (`role` and `organization_name`); the included PHP authentication is a fixed-account demo using PHP sessions, not database-backed account provisioning. UI restrictions and demo permissions are not a substitute for production authorization. Replace the demo account, connect the users schema to a managed identity/database, and enforce every business permission server-side before deployment.
 
 ### Project data modes
 
 - Default `VITE_DATA_MODE=mock`: projects are stored in this browser's local storage. Project module records use a separate mock-data namespace per project. These records are not shared between users or devices. Document uploads in mock mode store file metadata only; they do not save file contents.
-- `VITE_DATA_MODE=php`: project and module services call the API at `VITE_API_BASE_URL` (defaults to `/api`). Set these variables in the frontend environment before starting Vite. PHP/MySQL project endpoints are a backend integration contract; the PHP server currently included in this repository only implements health and AI chat endpoints. Project API routes, MySQL persistence, authentication, authorization, and file storage must be implemented by the backend team before switching this mode on.
+- `VITE_DATA_MODE=php`: project and module services call the API at `VITE_API_BASE_URL` (defaults to `/api`). Set these variables in the frontend environment before starting Vite. The PHP router includes demo session login/profile/role endpoints, AI chat, and a deterministic GIS parsing endpoint. The Geology & GIS workspace uses the server-side Gemini chat endpoint to interpret GIS prompts, then validates and applies returned filters to the local illustrative dataset. Project APIs, database-backed user provisioning, production authentication/authorization, and file storage remain backend integration work before using PHP mode for real organizations.
 
 ### PHP project API contract
 
@@ -73,6 +94,12 @@ Example project request:
 
 Services are separated under `src/services/`; API configuration and endpoint paths are in `src/config/api.js`; mock browser storage is isolated in `src/mocks/mockStore.js`; project-resource loading and CRUD state is handled by `src/hooks/useProjectResource.js`. Backend responses should preserve the field names used by the forms and stable record IDs.
 
+### Compliance workspace
+
+The Technical & Compliance Officer has a dedicated **Compliance Workspace** at `/compliance`; formal creation, review and export use the separate **Compliance Reports** page at `/reports/compliance`. The compliance workspace manages project requirements, due dates and submissions, environmental records, inspections and audits, corrective tasks, and evidence references. It reads the existing project resource services for `environmental`, `safety`, `tasks`, `milestones`, and `documents`; mock-mode changes are stored in this browser. The view does not use synthetic analysis telemetry as project monitoring data. The current environmental project form stores record type, reference, validity date, status, and notes, so measurement and threshold cells remain empty unless a saved project record actually contains those values. The reader accepts existing named measurement fields or a parameterized `measurements` array with saved `parameter`, `value`/`reading`, `unit`, `threshold`, and optional compliance status/direction. Threshold deviations are identified only from an explicit saved compliance state or saved maximum/minimum threshold direction; the UI does not infer limits from a sample dataset or environmental parameter name.
+
+PHP mode requires authenticated collection and record CRUD handling for the existing `/api/projects/{id}/{resource}` contracts listed above; the PHP router in this repository does not implement those project-resource routes. Compliance document links are stored on the existing record as `evidenceDocumentIds`; requirement and inspection owners use the optional `responsiblePerson` field; corrective tasks include `sourceFindingId` and `actionType: "Corrective action"`. The backend must preserve these fields if those assignments and links should survive reloads in PHP mode. Document expiry is displayed only when an existing project document has an expiry date field. No new route, endpoint, or server-side compliance logic is added by this workspace.
+
 ## Global workspace tools
 
 The existing header search supports `Ctrl+K`/`Cmd+K`, keyboard result navigation, recent searches, and categorized matches for projects/mines, documents, reports, and archives. In mock mode it searches saved project profiles and browser-stored document, report, and archive metadata. Recent searches and recent activity are stored in this browser only. Quick actions open the existing project, upload, report-generation, and analysis forms; this does not create backend records.
@@ -84,6 +111,8 @@ The notification center supports read/unread state, history, alerts, and categor
 ## Documents module
 
 The Documents page retains its existing folder directory, table, search, sort, category, and starred controls. Document metadata, approval history, versions, and comments are stored in the mock browser library. Uploaded file bytes are held only in memory for the current browser session; refreshing or leaving the session removes access to those bytes. The sample library contains metadata-only files, so they cannot be previewed or downloaded as real originals.
+
+The upload dialog visualizes file selection, format/size validation, and document-library registration. AI extraction is explicitly marked as not connected; this frontend does not simulate extraction results.
 
 The frontend provides session-local multi-file upload with a 25 MB per-file limit, PDF/image/CSV/XLSX preview (first worksheet for XLSX, when browser decompression support is available), document details, version metadata and restore, approval states, review comments, bulk download/archive/restore/delete, and metadata search. Word, legacy XLS, and ZIP previews are not available without an installed renderer; those formats remain downloadable when file bytes or a backend URL are available. XLSX parsing is dependency-free and limited to the workbook's first worksheet.
 
@@ -104,19 +133,23 @@ The document service is `src/services/documentService.js`. In PHP mode it expect
 
 Upload requests use `multipart/form-data` (`file` plus title, folder, category, project, type, description, tags, and version description). Document records should include stable `id`, `name`, `folder`, `category`, `project`, `type`, `description`, `uploadedBy`, `uploadedAt`, `modifiedAt`, `size`, `version`, `approvalStatus`, `approvalHistory`, `comments`, `versions`, `archived`, and optional safe `previewUrl`/`downloadUrl`. Approval state changes and bulk operations are currently mock-driven; authenticated server-side roles, permissions, immutable audit records, retention policy, and permanent file storage must be implemented by the backend.
 
-Dashboard charts, totals, report rows, and mine-map markers are illustrative sample data and are not connected to project profiles, live mine systems, or operational sensors. Replace them with verified data from an authenticated backend before using the dashboard for operational or production decisions. A production deployment also needs server-side persistence and access controls for project data.
+The Projects directory summarizes saved, non-archived project profiles; production figures are targets and costs are estimates, not actuals. Detailed spatial exploration is in Geology & GIS. Detailed operational analytics and monitoring are in the Operations workspace. Sample data in those workspaces is not connected to live mine systems or operational sensors. Replace it with verified readings before making operational decisions. A production deployment also needs server-side persistence and access controls for project data.
+
+Dashboard overview panels can be hidden and reordered with drag handles or keyboard-accessible move buttons; the layout is saved in this browser and can be restored with **Reset**. The hero carousel and dashboard counters honor reduced-motion preferences. The floating Carbonexa launcher links to the existing assistant; it does not generate responses itself.
 
 ## Mine operations map
 
-The Dashboard uses a live OpenStreetMap base map by default, so it works without a Google billing account. Mine markers use the sample coordinates in `Dashboard.jsx`; replace them with verified site coordinates before field use. OpenStreetMap attribution is shown on the map.
+The role-specific **Geology & GIS** workspace uses an OpenStreetMap tile map with selectable geological-sector polygons and borehole markers. It includes query-based highlighting and spatial tools. Overlays use the synthetic GeoJSON coordinates in `src/data/miningIntelligenceData.js`; replace those with verified survey data before field use. Visible OpenStreetMap attribution is included, and an internet connection is required to load map tiles.
 
-To use Google Maps instead, set `VITE_MAP_PROVIDER=google` and configure `VITE_GOOGLE_MAPS_API_KEY` in `.env.local`. Google Maps requires billing on its Cloud project. For prototyping, Google also offers a no-cost Maps Demo Key with limited features and quotas. If Google authentication fails, the dashboard falls back to OpenStreetMap.
+Use **Settings → Intelligence** to choose the default sample block, starter GIS query, and whether geological boundaries and borehole markers are shown in the Geology & GIS workspace. These preferences are stored in the browser. The GIS workbench, scenario panel, and regulatory export panel support the same light/dark theme.
 
-See the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/) and Google's [Maps billing and error guidance](https://developers.google.com/maps/documentation/javascript/error-messages) and [Maps Demo Key instructions](https://developers.google.com/maps/documentation/javascript/demo-key).
+Use the [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/) responsibly. Sector boundaries and telemetry are illustrative examples, not verified mine locations or operational records.
+
+The Geology & GIS workspace can also explore the selected project's saved geology and GIS records. It reads them through `geologicalService` and `gisService` using the existing `/projects/{projectId}/geology` and `/projects/{projectId}/gis` resource contracts. In mock mode those records are browser-local. The PHP router currently does not implement either project resource route; PHP mode needs authenticated list endpoints returning `{ "data": [...] }` before project records can load. Geological records can be mapped when their saved `coordinates` value is a latitude/longitude pair; GIS records need numeric `latitude` and `longitude`. The current project record schema has no boundary geometry or direct document relation, so this workspace maps points only and links to Documents for unlinked references. No backend API or business logic is added here.
 
 ## Gemini for the AI Assistant
 
-The React app sends chat requests to `/api/chat`. Vite proxies `/api` to the PHP router at `http://127.0.0.1:8000`; the PHP backend calls Gemini using cURL. The API key remains on the PHP server. Saved-file searches and workspace navigation continue to run locally in the browser.
+The React app sends assistant chat requests and GIS prompt interpretation requests to `/api/chat`. Vite proxies `/api` to the PHP router at `http://127.0.0.1:8000`; the PHP backend calls Gemini using cURL. The API key remains on the PHP server. GIS requests send only the user's query text and apply validated filter criteria to the illustrative browser dataset; raw mine records are not sent to Gemini. Saved-file searches and workspace navigation continue to run locally in the browser.
 
 1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
 2. Add `GEMINI_API_KEY` and, optionally, `GEMINI_MODEL=gemini-3.8-flash` to `carbonexa-frontend/.env.local`. Do not prefix the Gemini key with `VITE_`.
@@ -137,13 +170,15 @@ The React app sends chat requests to `/api/chat`. Vite proxies `/api` to the PHP
 
 Open the URL Vite prints. If port 5173 is occupied, Vite selects an available port. The PHP server requires PHP 8.0 or later with the cURL extension enabled. It loads server variables from the process environment first and then `carbonexa-frontend/.env.local`.
 
-The PHP API exposes `GET /api/health` and `POST /api/chat`. Chat requests accept `{ "message": "...", "history": [] }`; successful responses contain `{ "text": "..." }`. Chat history is currently transient React state and is not stored in MySQL.
+The PHP API exposes `GET /api/health`, demo session routes under `/api/auth`, `POST /api/gis-query`, and `POST /api/chat`. GIS query and chat requests use the server-side session role, not the role value supplied in the request body. Chat accepts `{ "message": "...", "history": [] }`; successful responses contain `{ "text": "..." }`. Chat history is transient React state and is not stored in a database. The bundled PHP login and user schema are demo scaffolding and must be replaced with database-backed identity, account provisioning, and production security controls.
 
 See Google's [Gemini API reference](https://ai.google.dev/api) and [API key safety guide](https://ai.google.dev/gemini-api/docs/api-key).
 
 ## Reports module
 
 The Reports page preserves the current activity/status charts, report templates, report list, KPI cards, and recent exports. It adds a three-step report builder, editable/reorderable sections, preview, report review workflow, comments/history, version snapshots, report comparison, schedules, and PDF/Excel/CSV downloads. Report records and schedules use browser-local storage in mock mode; they are not shared across browsers or users. Schedules are configuration only: this frontend does not run background jobs. PDF and Excel files are generated in the browser from the report metadata and entered text. No live production, environmental, or geological metrics are implied by an empty data section. The AI assistant controls show clearly marked example guidance and do not call an AI model.
+
+The Regulatory & ESG panel in **Reports** generates sample MCDR/IBM-style, Star Rating readiness, and environmental/emissions report previews. These examples do not assert regulatory compliance, replace current IBM/MCDR guidance, or constitute filings.
 
 The report service is `src/services/reportService.js`; report examples and built-in templates are in `src/data/reportMockData.js`. To enable PHP mode, the backend should implement these routes. All JSON responses use `{ "data": ... }`; errors use `{ "error": "Readable error" }` and an appropriate HTTP status.
 

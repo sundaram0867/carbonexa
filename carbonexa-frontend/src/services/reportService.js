@@ -1,3 +1,5 @@
+import { serializeCsvRows } from '../utils/csvExport.js';
+
 import { dataMode, requestJson } from './api';
 import { reportMockSeed } from '../data/reportMockData';
 
@@ -136,11 +138,7 @@ function buildExport(reports, format) {
     ...reportRows(report),
   ]);
   if (format === 'csv') {
-    const csv = rows.map((row) => row.map((cell) => {
-      const value = String(cell ?? '');
-      const safeValue = /^[\s]*[=+\-@]/.test(value) ? `'${value}` : value;
-      return `"${safeValue.replaceAll('"', '""')}"`;
-    }).join(',')).join('\r\n');
+    const csv = serializeCsvRows(rows, '\r\n');
     return { blob: new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }), extension: 'csv' };
   }
   if (format === 'excel') {

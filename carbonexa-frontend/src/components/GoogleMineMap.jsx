@@ -58,9 +58,14 @@ function GoogleMineMap({
   const mapsRef = useRef(null);
   const markerClassRef = useRef(null);
   const markerRefs = useRef([]);
+  const showTerrainRef = useRef(showTerrain);
   const [mapReady, setMapReady] = useState(false);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim();
   const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID?.trim() || "DEMO_MAP_ID";
+
+  useEffect(() => {
+    showTerrainRef.current = showTerrain;
+  }, [showTerrain]);
 
   useEffect(() => {
     let active = true;
@@ -91,7 +96,7 @@ function GoogleMineMap({
           center: { lat: 22.25, lng: 84.85 },
           zoom: 6,
           mapId,
-          mapTypeId: showTerrain ? "terrain" : "roadmap",
+          mapTypeId: showTerrainRef.current ? "terrain" : "roadmap",
           clickableIcons: false,
           disableDefaultUI: true,
           gestureHandling: "cooperative",

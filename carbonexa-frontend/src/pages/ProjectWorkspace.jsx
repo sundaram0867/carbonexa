@@ -95,11 +95,26 @@ const modules = [
   { id: 'assistant', label: 'AI mining assistant', icon: Bot },
 ];
 
+const moduleRoles = {
+  overview: ['mining_engineer', 'geologist', 'operational_manager'],
+  geology: ['geologist'],
+  gis: ['geologist'],
+  production: ['mining_engineer', 'operational_manager'],
+  documents: ['mining_engineer', 'geologist', 'operational_manager'],
+  environment: ['operational_manager'],
+  safety: ['operational_manager'],
+  finance: ['operational_manager'],
+  tasks: ['mining_engineer', 'operational_manager'],
+  milestones: ['mining_engineer', 'operational_manager'],
+  team: ['mining_engineer', 'geologist', 'operational_manager'],
+  assistant: ['mining_engineer', 'geologist', 'operational_manager'],
+};
+
 const recordHasValue = (records, field) => records.some((record) => record[field] !== undefined && record[field] !== '');
 const hasValue = (value) => value !== '' && value !== null && value !== undefined;
 const isSafeResourceUrl = (url) => typeof url === 'string' && (url.startsWith('/') || /^https:\/\//i.test(url));
 
-function ProjectOverview({ project, onOpenModule }) {
+function ProjectOverview({ project, onOpenModule, availableModules }) {
   const details = [
     ['Project type', project.projectType],
     ['Mine / commodity', [project.mineType, project.commodity].filter(Boolean).join(' · ')],
@@ -119,7 +134,7 @@ function ProjectOverview({ project, onOpenModule }) {
       <dl className="project-module-details">{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
       <p className="project-module-description">{project.description || 'Add a project description in Project Directory to provide context for your team.'}</p>
       <div className="project-module-launch-grid">
-        {modules.filter((module) => module.service).map((module) => <button key={module.id} type="button" onClick={() => onOpenModule(module.id)}><module.icon size={16} /><span>{module.label}</span><small>{module.description}</small></button>)}
+        {availableModules.filter((module) => module.service).map((module) => <button key={module.id} type="button" onClick={() => onOpenModule(module.id)}><module.icon size={16} /><span>{module.label}</span><small>{module.description}</small></button>)}
       </div>
     </>
   );
@@ -308,12 +323,13 @@ function ProjectRecords({ project, module }) {
   );
 }
 
-function ProjectWorkspace({ projects }) {
+function ProjectWorkspace({ projects, role = 'operational_manager' }) {
   const { projectId } = useParams();
   const [activeModuleId, setActiveModuleId] = useState('overview');
   const project = projects.find((item) => item.id === projectId);
   if (!project) return <Navigate to="/projects" replace />;
-  const activeModule = modules.find((item) => item.id === activeModuleId) || modules[0];
+  const availableModules = modules.filter((module) => moduleRoles[module.id]?.includes(role));
+  const activeModule = availableModules.find((item) => item.id === activeModuleId) || availableModules[0];
 
   return (
     <main className="workspace-page project-workspace-page">
@@ -325,10 +341,10 @@ function ProjectWorkspace({ projects }) {
       {project.archived && <p className="project-module-note">This project is archived. Restore it from the project directory before continuing operational updates.</p>}
       <div className="project-workspace-layout">
         <nav className="project-workspace-nav" aria-label="Project modules">
-          {modules.map((module) => <button key={module.id} type="button" className={module.id === activeModuleId ? 'is-selected' : ''} aria-current={module.id === activeModuleId ? 'page' : undefined} onClick={() => setActiveModuleId(module.id)}><module.icon size={16} /><span>{module.label}</span></button>)}
+          {availableModules.map((module) => <button key={module.id} type="button" className={module.id === activeModuleId ? 'is-selected' : ''} aria-current={module.id === activeModuleId ? 'page' : undefined} onClick={() => setActiveModuleId(module.id)}><module.icon size={16} /><span>{module.label}</span></button>)}
         </nav>
         <section className="project-workspace-content">
-          {activeModuleId === 'overview' ? <ProjectOverview project={project} onOpenModule={setActiveModuleId} /> : null}
+          {activeModule.id === 'overview' ? <ProjectOverview project={project} onOpenModule={setActiveModuleId} availableModules={availableModules} /> : null}
           {activeModule.service ? <><div className="project-module-title"><activeModule.icon size={20} /><div><h2>{activeModule.label}</h2><p>{activeModule.description}</p></div></div><ProjectRecords key={`${project.id}:${activeModule.id}`} project={project} module={activeModule} /></> : null}
           {activeModuleId === 'assistant' && <div className="project-assistant-placeholder"><Bot size={28} /><h2>AI Mining Assistant</h2><p>Use the Carbonexa assistant for mining and geological questions. Project-specific context and document retrieval require backend integration.</p><Link to="/ai-assistant">Open AI Assistant</Link></div>}
         </section>

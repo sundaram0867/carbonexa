@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ResponsiveContainer,
@@ -28,42 +28,72 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Pause,
+  Play,
   MapPinned,
   ZoomIn,
   ZoomOut,
-  RotateCcw,
-  Factory,
   BriefcaseBusiness,
   Wallet,
+  SlidersHorizontal,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  EyeOff,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import "./Dashboard.css";
-import projectImage from "../assets/header-bg.png";
-import sunriseMineImage from "../assets/bg.png";
-import GoogleMineMap from "../components/GoogleMineMap.jsx";
-import OpenStreetMapMineMap from "../components/OpenStreetMapMineMap.jsx";
+import operationsImage from "../assets/section-operations.jpg";
+import geologyImage from "../assets/section-records.jpg";
+import reportingImage from "../assets/section-reporting-field.jpg";
+import OpenStreetMapMineMap from "../components/OpenStreetMapMineMap";
+import { getMiningDataset, miningDatasets } from "../data/miningIntelligenceData";
+import {
+  dashboardWidgets,
+  defaultDashboardLayout,
+  loadDashboardLayout,
+  saveDashboardLayout,
+} from "../services/dashboardLayoutService";
+import { showToast } from "../services/toastService";
+import { getReportsWorkspacePath, getRoleWorkspacePath } from "../services/rbac";
+import { serializeCsvRows } from "../utils/csvExport.js";
 
 const dashboardSlides = [
   {
-    image: projectImage,
+    image: operationsImage,
     eyebrow: "MINING OPERATIONS OVERVIEW",
     title: "Mining Intelligence Dashboard",
     description: "Monitor mining production, environmental performance, and reports.",
-    action: "Explore project data",
-    path: "/analysis",
-    badge: "Portfolio sample",
+    action: "Explore intelligence",
+    path: "/intelligence",
+    badge: "Mining intelligence",
     position: "center 54%",
   },
   {
-    image: sunriseMineImage,
-    eyebrow: "SUSTAINABLE OPERATIONS",
-    title: "Track production. Protect the environment.",
-    description: "Review illustrative production and environmental trends across sample mine sites.",
-    action: "View environmental trends",
+    image: geologyImage,
+    eyebrow: "GEOLOGICAL DATA INTELLIGENCE",
+    title: "Geological Data Intelligence",
+    description: "Transform geological records, borehole data, and spatial information into actionable insights.",
+    action: "Explore geological data",
     path: "/analysis",
-    badge: "Environmental demo",
-    position: "center 60%",
+    badge: "Geology & GIS",
+    position: "center 52%",
+  },
+  {
+    image: reportingImage,
+    eyebrow: "AI-POWERED REPORTING INTELLIGENCE",
+    title: "AI-Powered Reporting Intelligence",
+    description: "Generate evidence-linked geological and mining reports with AI-powered analysis and expert verification.",
+    action: "Explore reporting",
+    path: "/reports",
+    badge: "Reporting intelligence",
+    position: "center 54%",
   },
 ];
+
+const AUTOPLAY_DELAY = 4000;
+const SLIDE_TRANSITION_DURATION = 700;
 
 const productionData = [
   { month: "Jan", actual: 4.2, target: 4.5 },
@@ -96,6 +126,7 @@ const environmentalData = [
 ];
 
 const activityData = [
+  { name: "Mine Design", value: 30, color: "#554fb4" },
   { name: "Coal Mining", value: 40, color: "#146c6c" },
   { name: "Environment", value: 25, color: "#168a78" },
   { name: "Geology", value: 20, color: "#4f9d98" },
@@ -103,21 +134,29 @@ const activityData = [
 ];
 
 const reportData = [
-  { month: "Jan", geological: 28, mining: 22, environment: 12, safety: 8 },
-  { month: "Feb", geological: 32, mining: 26, environment: 14, safety: 9 },
-  { month: "Mar", geological: 35, mining: 28, environment: 18, safety: 11 },
-  { month: "Apr", geological: 40, mining: 30, environment: 20, safety: 12 },
-  { month: "May", geological: 38, mining: 27, environment: 16, safety: 10 },
-  { month: "Jun", geological: 42, mining: 31, environment: 19, safety: 14 },
-  { month: "Jul", geological: 39, mining: 29, environment: 21, safety: 13 },
-  { month: "Aug", geological: 44, mining: 33, environment: 23, safety: 15 },
-  { month: "Sep", geological: 41, mining: 32, environment: 20, safety: 14 },
-  { month: "Oct", geological: 46, mining: 35, environment: 24, safety: 17 },
-  { month: "Nov", geological: 48, mining: 37, environment: 25, safety: 18 },
-  { month: "Dec", geological: 51, mining: 39, environment: 27, safety: 20 },
+  { month: "Jan", engineering: 18, geological: 28, mining: 22, environment: 12, safety: 8 },
+  { month: "Feb", engineering: 21, geological: 32, mining: 26, environment: 14, safety: 9 },
+  { month: "Mar", engineering: 19, geological: 35, mining: 28, environment: 18, safety: 11 },
+  { month: "Apr", engineering: 23, geological: 40, mining: 30, environment: 20, safety: 12 },
+  { month: "May", engineering: 25, geological: 38, mining: 27, environment: 16, safety: 10 },
+  { month: "Jun", engineering: 22, geological: 42, mining: 31, environment: 19, safety: 14 },
+  { month: "Jul", engineering: 27, geological: 39, mining: 29, environment: 21, safety: 13 },
+  { month: "Aug", engineering: 28, geological: 44, mining: 33, environment: 23, safety: 15 },
+  { month: "Sep", engineering: 26, geological: 41, mining: 32, environment: 20, safety: 14 },
+  { month: "Oct", engineering: 31, geological: 46, mining: 35, environment: 24, safety: 17 },
+  { month: "Nov", engineering: 33, geological: 48, mining: 37, environment: 25, safety: 18 },
+  { month: "Dec", engineering: 35, geological: 51, mining: 39, environment: 27, safety: 20 },
 ];
 
 const recentReports = [
+  {
+    id: 6,
+    name: "Mine Design Review",
+    project: "Jharia Block",
+    type: "Engineering",
+    date: "Sep 30, 2026",
+    status: "In Review",
+  },
   {
     id: 1,
     name: "Geological Survey Report",
@@ -160,19 +199,53 @@ const recentReports = [
   },
 ];
 
-const mineSites = [
-  { id: "jharia", name: "Jharia Block", region: "Jharkhand", status: "Operating", production: 148, x: 55, y: 38, lat: 23.75, lng: 86.42 },
-  { id: "bokaro", name: "Bokaro Project", region: "Jharkhand", status: "Operating", production: 126, x: 68, y: 30, lat: 23.67, lng: 86.15 },
-  { id: "north-karanpura", name: "North Karanpura", region: "Jharkhand", status: "Monitoring", production: 92, x: 43, y: 52, lat: 23.80, lng: 84.90 },
-  { id: "talcher", name: "Talcher Coalfield", region: "Odisha", status: "Operating", production: 174, x: 70, y: 68, lat: 20.95, lng: 85.23 },
-  { id: "ib-valley", name: "Ib Valley", region: "Odisha", status: "Maintenance", production: 0, x: 84, y: 53, lat: 21.72, lng: 83.88 },
-  { id: "mand-raigarh", name: "Mand-Raigarh", region: "Chhattisgarh", status: "Monitoring", production: 78, x: 31, y: 69, lat: 22.22, lng: 83.40 },
-];
+const dashboardRoleReportContent = {
+  mining_engineer: {
+    title: "Engineering Reports",
+    categories: ["Engineering"],
+    activityCategories: ["Mine Design"],
+    series: [{ key: "engineering", label: "Engineering", color: "#554fb4" }],
+    showProduction: true,
+    showEnvironmental: false,
+    showActivityDistribution: false,
+  },
+  geologist: {
+    title: "Geology Reports",
+    categories: ["Geological"],
+    activityCategories: ["Geology"],
+    series: [{ key: "geological", label: "Geological", color: "#146c6c" }],
+    showProduction: false,
+    showEnvironmental: false,
+    showActivityDistribution: false,
+  },
+  operational_manager: {
+    title: "Operations Reports",
+    categories: ["Mining"],
+    activityCategories: ["Coal Mining"],
+    series: [{ key: "mining", label: "Mining", color: "#168a78" }],
+    showProduction: true,
+    showEnvironmental: true,
+    showActivityDistribution: false,
+  },
+  compliance_reporting: {
+    title: "Compliance Reports",
+    categories: ["Environmental", "Safety"],
+    activityCategories: ["Environment", "Safety"],
+    series: [
+      { key: "environment", label: "Environment", color: "#4f9d98" },
+      { key: "safety", label: "Safety", color: "#8bbdb3" },
+    ],
+    showProduction: false,
+    showEnvironmental: true,
+    showActivityDistribution: true,
+  },
+};
 
-const mineStatusColors = {
-  Operating: "#168a78",
-  Monitoring: "#e5a331",
-  Maintenance: "#d16d58",
+const initialReportSeriesForRole = (role) => {
+  const seriesKeys = ["engineering", "geological", "mining", "environment", "safety"];
+  const visibleKeys = (dashboardRoleReportContent[role] || dashboardRoleReportContent.operational_manager)
+    .series.map((series) => series.key);
+  return Object.fromEntries(seriesKeys.map((key) => [key, visibleKeys.includes(key)]));
 };
 
 const tooltipStyle = {
@@ -183,8 +256,119 @@ const tooltipStyle = {
   fontSize: "12px",
 };
 
-function Dashboard({ activeProject, projects = [] }) {
+function DashboardWidget({
+  id,
+  label,
+  order,
+  isCustomizing,
+  onMove,
+  onHide,
+  onDragStart,
+  onDrop,
+  children,
+}) {
+  const index = order;
+
+  return (
+    <div
+      data-dashboard-widget={id}
+      className={`dashboard-widget-wrapper dashboard-reveal${isCustomizing ? " is-customizing" : ""}`}
+      style={{ order }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+      }}
+      onDrop={(event) => onDrop(event, id)}
+    >
+      {isCustomizing && (
+        <div className="dashboard-widget-manage-row">
+          <button
+            type="button"
+            className="dashboard-widget-drag-handle"
+            draggable
+            aria-label={`Drag to reorder ${label}`}
+            onDragStart={(event) => onDragStart(event, id)}
+          >
+            <GripVertical size={15} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+          <div className="dashboard-widget-order-controls">
+            <button
+              type="button"
+              aria-label={`Move ${label} up`}
+              disabled={index === 0}
+              onClick={() => onMove(id, -1)}
+            >
+              <ArrowUp size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Move ${label} down`}
+              disabled={index === dashboardWidgets.length - 1}
+              onClick={() => onMove(id, 1)}
+            >
+              <ArrowDown size={14} aria-hidden="true" />
+            </button>
+            <button type="button" className="dashboard-widget-hide" onClick={() => onHide(id)}>
+              <EyeOff size={14} aria-hidden="true" /> Hide
+            </button>
+          </div>
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function AnimatedMetric({ value, prefersReducedMotion }) {
+  const [displayValue, setDisplayValue] = useState(() => (
+    prefersReducedMotion ? value : 0
+  ));
+
+  useEffect(() => {
+    if (prefersReducedMotion || value === 0) {
+      const frameId = window.requestAnimationFrame(() => setDisplayValue(value));
+      return () => window.cancelAnimationFrame(frameId);
+    }
+
+    let frameId;
+    const startTime = window.performance.now();
+    const duration = 750;
+    const animate = (currentTime) => {
+      const progress = Math.min((currentTime - startTime) / duration, 1);
+      const easedProgress = 1 - ((1 - progress) ** 3);
+      const decimalPlaces = Math.min(String(value).split(".")[1]?.length || 0, 3);
+      const precision = 10 ** decimalPlaces;
+      setDisplayValue(Math.round(value * precision * easedProgress) / precision);
+      if (progress < 1) frameId = window.requestAnimationFrame(animate);
+    };
+
+    frameId = window.requestAnimationFrame(animate);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [prefersReducedMotion, value]);
+
+  return <span aria-hidden="true">{new Intl.NumberFormat().format(displayValue)}</span>;
+}
+
+function Dashboard({
+  activeProject,
+  projects = [],
+  role = "operational_manager",
+  intelligencePreferences,
+  datasetId,
+  onDatasetChange = () => {},
+  selectedSectorId,
+  onSelectSector = () => {},
+}) {
   const navigate = useNavigate();
+  const dashboardRootRef = useRef(null);
+  const [initialDashboardLayout] = useState(loadDashboardLayout);
+  const [dashboardLayout, setDashboardLayout] = useState(initialDashboardLayout.layout);
+  const [dashboardLayoutError, setDashboardLayoutError] = useState(initialDashboardLayout.error);
+  const [isCustomizingDashboard, setIsCustomizingDashboard] = useState(false);
+  const [mapZoom, setMapZoom] = useState(1);
+  const [fullscreenChartId, setFullscreenChartId] = useState(null);
+  const [fullscreenError, setFullscreenError] = useState("");
   const [period, setPeriod] = useState("6");
   const [showTarget, setShowTarget] = useState(true);
   const [showWater, setShowWater] = useState(true);
@@ -192,32 +376,94 @@ function Dashboard({ activeProject, projects = [] }) {
   const [selectedProductionMonth, setSelectedProductionMonth] = useState(null);
   const [selectedEnvironmentMonth, setSelectedEnvironmentMonth] = useState(null);
   const [selectedReportMonth, setSelectedReportMonth] = useState(null);
-  const [visibleReportSeries, setVisibleReportSeries] = useState({
-    geological: true,
-    mining: true,
-    environment: true,
-    safety: true,
-  });
+  const [visibleReportSeries, setVisibleReportSeries] = useState(() => initialReportSeriesForRole(role));
   const [selectedReport, setSelectedReport] = useState(null);
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [mineStatusFilter, setMineStatusFilter] = useState("All sites");
-  const [selectedMineId, setSelectedMineId] = useState(mineSites[0].id);
-  const [mapZoom, setMapZoom] = useState(1);
-  const [showTerrain, setShowTerrain] = useState(true);
-  const [showMineLabels, setShowMineLabels] = useState(true);
-  const [googleMapsUnavailable, setGoogleMapsUnavailable] = useState(false);
-  const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim() || "";
-  const googleMapsRequested = import.meta.env.VITE_MAP_PROVIDER?.trim().toLowerCase() === "google";
-  const showGoogleMap = googleMapsRequested && Boolean(googleMapsApiKey) && !googleMapsUnavailable;
-  const slide = dashboardSlides[activeSlide];
-  const filteredMineSites = useMemo(
-    () => mineSites.filter(
-      (mine) => mineStatusFilter === "All sites" || mine.status === mineStatusFilter
-    ),
-    [mineStatusFilter]
+  const [trackIndex, setTrackIndex] = useState(1);
+  const [trackTransitionEnabled, setTrackTransitionEnabled] = useState(true);
+  const [autoplayResetKey, setAutoplayResetKey] = useState(0);
+  const [isAutoplayPaused, setIsAutoplayPaused] = useState(false);
+  const [isCarouselHovered, setIsCarouselHovered] = useState(false);
+  const [isCarouselFocused, setIsCarouselFocused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
-  const selectedMine =
-    filteredMineSites.find((mine) => mine.id === selectedMineId) || filteredMineSites[0];
+  const touchStartX = useRef(null);
+  const dashboardWidgetOrder = dashboardLayout.order;
+  const activeSlide = (trackIndex - 1 + dashboardSlides.length) % dashboardSlides.length;
+  const isCarouselPaused = isAutoplayPaused || isCarouselHovered || isCarouselFocused;
+  const slideTrack = [dashboardSlides[dashboardSlides.length - 1], ...dashboardSlides, dashboardSlides[0]];
+  const dataset = getMiningDataset(datasetId);
+  const roleReportContent = dashboardRoleReportContent[role] || dashboardRoleReportContent.operational_manager;
+  const roleActivityData = activityData.filter((activity) => roleReportContent.activityCategories.includes(activity.name));
+  const roleRecentReports = recentReports.filter((report) => roleReportContent.categories.includes(report.type));
+  const selectedSector = dataset.geojson.features.find((item) => item.id === selectedSectorId)
+    || dataset.geojson.features[0];
+  const primaryWorkspaceLabel = role === "mining_engineer"
+    ? "Mining Engineering Workspace"
+    : role === "geologist" ? "Geology & GIS Workspace"
+    : role === "compliance_reporting" ? "Compliance Workspace" : "Operations Control Center";
+  const primaryWorkspacePath = getRoleWorkspacePath(role);
+  const slide = dashboardSlides[activeSlide];
+  const goToSlide = (index) => {
+    setAutoplayResetKey((currentKey) => currentKey + 1);
+    setTrackTransitionEnabled(true);
+    setTrackIndex(index + 1);
+  };
+  const showNextSlide = () => {
+    setAutoplayResetKey((currentKey) => currentKey + 1);
+    setTrackTransitionEnabled(true);
+    setTrackIndex(activeSlide === dashboardSlides.length - 1 ? dashboardSlides.length + 1 : activeSlide + 2);
+  };
+  const showPreviousSlide = () => {
+    setAutoplayResetKey((currentKey) => currentKey + 1);
+    setTrackTransitionEnabled(true);
+    setTrackIndex(activeSlide === 0 ? 0 : activeSlide);
+  };
+  const toggleAutoplay = () => {
+    const shouldPause = !isAutoplayPaused;
+    setIsAutoplayPaused(shouldPause);
+    if (!shouldPause) setIsCarouselFocused(false);
+  };
+  const handleCarouselKeyDown = (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      event.altKey
+      || event.ctrlKey
+      || event.metaKey
+      || target?.closest("input, textarea, select, [contenteditable='true']")
+    ) return;
+
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      showNextSlide();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      showPreviousSlide();
+    }
+  };
+  const handleSlideTransitionEnd = (event) => {
+    if (event.target !== event.currentTarget || event.propertyName !== "transform") return;
+    if (trackIndex !== 0 && trackIndex !== dashboardSlides.length + 1) return;
+
+    setTrackTransitionEnabled(false);
+    setTrackIndex(trackIndex === 0 ? dashboardSlides.length : 1);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => setTrackTransitionEnabled(true));
+    });
+  };
+  const handleTouchStart = (event) => {
+    setIsCarouselHovered(true);
+    touchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+  const handleTouchEnd = (event) => {
+    const startX = touchStartX.current;
+    const endX = event.changedTouches[0]?.clientX;
+    touchStartX.current = null;
+    setIsCarouselHovered(false);
+    if (startX === null || endX === undefined || Math.abs(endX - startX) < 45) return;
+    if (endX < startX) showNextSlide();
+    else showPreviousSlide();
+  };
   const liveProjects = projects.filter((project) => !project.archived);
   const activeProjectCount = liveProjects.filter((project) => ['Operating', 'Monitoring', 'Maintenance', 'On Hold'].includes(project.status)).length;
   const developmentProjectCount = liveProjects.filter((project) => ['Planning', 'Under Development'].includes(project.status)).length;
@@ -227,12 +473,92 @@ function Dashboard({ activeProject, projects = [] }) {
   const combinedProjectCost = liveProjects.reduce((total, project) => total + (Number(project.estimatedCost) || 0), 0);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const slideTimer = window.setInterval(() => {
-      setActiveSlide((currentSlide) => (currentSlide + 1) % dashboardSlides.length);
-    }, 7000);
-    return () => window.clearInterval(slideTimer);
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updateMotionPreference = (event) => setPrefersReducedMotion(event.matches);
+    if (motionPreference.addEventListener) {
+      motionPreference.addEventListener("change", updateMotionPreference);
+      return () => motionPreference.removeEventListener("change", updateMotionPreference);
+    }
+    motionPreference.addListener(updateMotionPreference);
+    return () => motionPreference.removeListener(updateMotionPreference);
   }, []);
+
+  useEffect(() => {
+    const root = dashboardRootRef.current;
+    const scrollContainer = root?.closest(".page-container");
+    if (!root || !scrollContainer) return undefined;
+
+    if (prefersReducedMotion) {
+      root.style.removeProperty("--dashboard-parallax-offset");
+      return undefined;
+    }
+
+    const updateParallax = () => {
+      const offset = Math.min(scrollContainer.scrollTop, 160) * 0.035;
+      root.style.setProperty("--dashboard-parallax-offset", `${offset}px`);
+    };
+    scrollContainer.addEventListener("scroll", updateParallax, { passive: true });
+    updateParallax();
+    return () => {
+      scrollContainer.removeEventListener("scroll", updateParallax);
+      root.style.removeProperty("--dashboard-parallax-offset");
+    };
+  }, [prefersReducedMotion]);
+
+  useEffect(() => {
+    const root = dashboardRootRef.current;
+    if (!root) return undefined;
+    const elements = [...root.querySelectorAll(".dashboard-reveal")];
+
+    if (
+      prefersReducedMotion
+      || typeof window.IntersectionObserver !== "function"
+    ) {
+      elements.forEach((element) => element.classList.add("is-visible"));
+      return undefined;
+    }
+
+    const scrollContainer = root.closest(".page-container");
+    const observer = new window.IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { root: scrollContainer, threshold: 0.08, rootMargin: "0px 0px -24px 0px" });
+
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [dashboardLayout.visible, prefersReducedMotion]);
+
+  useEffect(() => {
+    const syncFullscreenChart = () => {
+      setFullscreenChartId(document.fullscreenElement?.dataset.fullscreenChart || null);
+    };
+    document.addEventListener("fullscreenchange", syncFullscreenChart);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreenChart);
+  }, []);
+
+  useEffect(() => {
+    if (isCarouselPaused) return undefined;
+    const slideTimer = window.setTimeout(() => {
+      setTrackIndex(activeSlide === dashboardSlides.length - 1 ? dashboardSlides.length + 1 : activeSlide + 2);
+    }, AUTOPLAY_DELAY);
+    return () => window.clearTimeout(slideTimer);
+  }, [activeSlide, autoplayResetKey, isCarouselPaused]);
+
+  useEffect(() => {
+    const adjacentIndexes = [
+      (activeSlide + 1) % dashboardSlides.length,
+      (activeSlide - 1 + dashboardSlides.length) % dashboardSlides.length,
+    ];
+    adjacentIndexes.forEach((index) => {
+      const image = new window.Image();
+      image.decoding = "async";
+      image.src = dashboardSlides[index].image;
+    });
+  }, [activeSlide]);
 
   const visibleProduction = useMemo(
     () => productionData.slice(-Number(period)),
@@ -267,35 +593,88 @@ function Dashboard({ activeProject, projects = [] }) {
     setSelectedProductionMonth(null);
     setSelectedEnvironmentMonth(null);
     setSelectedReportMonth(null);
-    setVisibleReportSeries({
-      geological: true,
-      mining: true,
-      environment: true,
-      safety: true,
-    });
+    setVisibleReportSeries(initialReportSeriesForRole(role));
     setSelectedReport(null);
-    setMineStatusFilter("All sites");
-    setSelectedMineId(mineSites[0].id);
-    setMapZoom(1);
-    setShowTerrain(true);
-    setShowMineLabels(true);
+    const defaultLayout = defaultDashboardLayout();
+    setDashboardLayout(defaultLayout);
+    try {
+      saveDashboardLayout(defaultLayout);
+      setDashboardLayoutError("");
+      showToast("Dashboard widgets reset to the default layout.");
+    } catch {
+      setDashboardLayoutError("The dashboard layout could not be saved in this browser.");
+    }
+  };
+
+  const persistDashboardLayout = (nextLayout) => {
+    setDashboardLayout(nextLayout);
+    try {
+      saveDashboardLayout(nextLayout);
+      setDashboardLayoutError("");
+      showToast("Dashboard layout saved.");
+    } catch {
+      setDashboardLayoutError("The dashboard layout could not be saved in this browser.");
+    }
+  };
+
+  const moveDashboardWidget = (id, offset) => {
+    const currentIndex = dashboardWidgetOrder.indexOf(id);
+    const nextIndex = currentIndex + offset;
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= dashboardWidgetOrder.length) return;
+    const nextOrder = [...dashboardWidgetOrder];
+    [nextOrder[currentIndex], nextOrder[nextIndex]] = [nextOrder[nextIndex], nextOrder[currentIndex]];
+    persistDashboardLayout({ ...dashboardLayout, order: nextOrder });
+  };
+
+  const reorderDashboardWidget = (sourceId, targetId) => {
+    if (!sourceId || sourceId === targetId) return;
+    const nextOrder = dashboardWidgetOrder.filter((id) => id !== sourceId);
+    const targetIndex = nextOrder.indexOf(targetId);
+    if (targetIndex < 0) return;
+    nextOrder.splice(targetIndex, 0, sourceId);
+    persistDashboardLayout({ ...dashboardLayout, order: nextOrder });
+  };
+
+  const startDashboardWidgetDrag = (event, id) => {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+  };
+
+  const dropDashboardWidget = (event, targetId) => {
+    event.preventDefault();
+    reorderDashboardWidget(event.dataTransfer.getData("text/plain"), targetId);
+  };
+
+  const toggleDashboardWidget = (id, visible) => {
+    const visibleIds = dashboardLayout.visible.filter((widgetId) => widgetId !== id);
+    if (visible) visibleIds.push(id);
+    persistDashboardLayout({ ...dashboardLayout, visible: visibleIds });
+  };
+
+  const toggleChartFullscreen = async (chartId) => {
+    const chart = document.getElementById(chartId);
+    try {
+      if (!chart) throw new Error("The selected chart is unavailable.");
+      if (document.fullscreenElement === chart) {
+        await document.exitFullscreen();
+      } else if (typeof chart.requestFullscreen === "function") {
+        await chart.requestFullscreen();
+      } else {
+        throw new Error("Full-screen mode is not supported by this browser.");
+      }
+      setFullscreenError("");
+    } catch (error) {
+      setFullscreenError(error.message || "The chart could not be opened full screen.");
+    }
   };
 
   const selectReportRow = (reportId) => {
     setSelectedReport((current) => current === reportId ? null : reportId);
   };
 
-  const changeMineStatusFilter = (status) => {
-    setMineStatusFilter(status);
-    const firstMatchingMine = mineSites.find(
-      (mine) => status === "All sites" || mine.status === status
-    );
-    if (firstMatchingMine) setSelectedMineId(firstMatchingMine.id);
-  };
-
   const exportReports = () => {
     const headers = ["Report", "Project", "Type", "Updated On", "Status"];
-    const rows = recentReports.map((report) => [
+    const rows = roleRecentReports.map((report) => [
       report.name,
       report.project,
       report.type,
@@ -303,11 +682,7 @@ function Dashboard({ activeProject, projects = [] }) {
       report.status,
     ]);
 
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
+    const csv = serializeCsvRows([headers, ...rows]);
 
     const file = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(file);
@@ -318,67 +693,212 @@ function Dashboard({ activeProject, projects = [] }) {
     link.click();
 
     URL.revokeObjectURL(url);
+    showToast("Sample report CSV downloaded.");
   };
 
   return (
-    <div className="carbon-dashboard">
+    <div className="carbon-dashboard" ref={dashboardRootRef}>
       <header
         className="dashboard-heading"
         aria-label="Dashboard highlights"
         aria-roledescription="carousel"
+        aria-keyshortcuts="ArrowLeft ArrowRight"
+        onMouseEnter={() => setIsCarouselHovered(true)}
+        onMouseLeave={() => setIsCarouselHovered(false)}
+        onKeyDown={handleCarouselKeyDown}
+        onPointerDownCapture={() => setIsCarouselFocused(false)}
+        onFocusCapture={(event) => setIsCarouselFocused(event.target.matches(":focus-visible"))}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setIsCarouselFocused(false);
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
       >
-        <div className="dashboard-project-visual" aria-hidden="true">
-          <img src={slide.image} alt="" style={{ objectPosition: slide.position }} />
+        <div className="dashboard-carousel-viewport">
+          <div
+            id="dashboard-carousel-track"
+            className="dashboard-carousel-track"
+            style={{
+              transform: `translate3d(-${trackIndex * 100}%, 0, 0)`,
+              transition: trackTransitionEnabled && !prefersReducedMotion
+                ? `transform ${SLIDE_TRANSITION_DURATION}ms cubic-bezier(0.22, 0.75, 0.18, 1)`
+                : "none",
+            }}
+            onTransitionEnd={handleSlideTransitionEnd}
+          >
+            {slideTrack.map((trackSlide, trackPosition) => {
+              const isCurrentSlide = trackPosition === trackIndex;
+              const actualIndex = (trackPosition - 1 + dashboardSlides.length) % dashboardSlides.length;
+              const destination = trackSlide.path === "/intelligence"
+                ? (role === "operational_manager" || role === "geologist" ? "/intelligence" : primaryWorkspacePath)
+                : trackSlide.path === "/analysis"
+                  ? (role === "operational_manager" ? "/analysis" : primaryWorkspacePath)
+                  : trackSlide.path === "/reports"
+                    ? getReportsWorkspacePath(role)
+                    : trackSlide.path;
+              const actionLabel = trackSlide.path === "/intelligence"
+                && role !== "operational_manager" && role !== "geologist"
+                ? `Open ${primaryWorkspaceLabel}`
+                : trackSlide.path === "/analysis" && role !== "operational_manager"
+                  ? `Open ${primaryWorkspaceLabel}`
+                  : trackSlide.action;
+              return (
+                <section
+                  className={`dashboard-carousel-slide${isCurrentSlide ? " is-active" : ""}`}
+                  key={`${trackSlide.eyebrow}-${trackPosition}`}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${actualIndex + 1} of ${dashboardSlides.length}`}
+                  aria-hidden={!isCurrentSlide}
+                  inert={!isCurrentSlide}
+                >
+                  <div className="dashboard-project-visual" aria-hidden="true">
+                    <img
+                      src={trackSlide.image}
+                      alt=""
+                      loading={isCurrentSlide ? "eager" : "lazy"}
+                      fetchPriority={isCurrentSlide ? "high" : "auto"}
+                      decoding="async"
+                      style={{ objectPosition: trackSlide.position }}
+                    />
+                  </div>
+                  <div className="dashboard-title-block">
+                    <span className="dashboard-eyebrow">
+                      <Mountain size={14} /> {trackSlide.eyebrow}
+                    </span>
+                    <h1>{trackSlide.title}</h1>
+                    <p className="dashboard-description">{trackSlide.description}</p>
+                    <Link
+                      className="dashboard-slide-link"
+                      to={destination}
+                      tabIndex={isCurrentSlide ? 0 : -1}
+                    >
+                      {actionLabel}<ChevronRight size={16} />
+                    </Link>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         </div>
         <button
           type="button"
           className="dashboard-carousel-arrow previous"
           aria-label="Show previous dashboard highlight"
-          onClick={() => setActiveSlide((currentSlide) => (currentSlide - 1 + dashboardSlides.length) % dashboardSlides.length)}
+          aria-controls="dashboard-carousel-track"
+          onClick={showPreviousSlide}
         >
           <ChevronLeft size={20} />
         </button>
-        <div className="dashboard-title-block" key={activeSlide} role="group" aria-roledescription="slide" aria-label={`${activeSlide + 1} of ${dashboardSlides.length}`}>
-          <span className="dashboard-eyebrow">
-            <Mountain size={14} /> {slide.eyebrow}
-          </span>
-          <h1>{slide.title}</h1>
-          <p className="dashboard-description">{slide.description}</p>
-          <Link className="dashboard-slide-link" to={slide.path}>{slide.action}<ChevronRight size={16} /></Link>
-        </div>
         <div className="dashboard-heading-actions">
           <span className="dashboard-prototype-badge">
             <span /> {slide.badge}
           </span>
+          <button
+            type="button"
+            className="chart-toggle dashboard-autoplay-toggle"
+            aria-label={isAutoplayPaused ? "Resume carousel auto-play" : "Pause carousel auto-play"}
+            aria-pressed={isAutoplayPaused}
+            aria-controls="dashboard-carousel-track"
+            onClick={toggleAutoplay}
+          >
+            {isAutoplayPaused ? <Play size={14} /> : <Pause size={14} />}
+            {isAutoplayPaused ? "Play" : "Pause"}
+          </button>
           <button type="button" className="chart-toggle dashboard-reset-button" onClick={resetDashboard}>
             <RefreshCw size={14} /> Reset
-          </button>
-          <button type="button" className="chart-toggle dashboard-export-button" onClick={exportReports}>
-            <Download size={14} /> Export Reports
           </button>
         </div>
         <button
           type="button"
           className="dashboard-carousel-arrow next"
           aria-label="Show next dashboard highlight"
-          onClick={() => setActiveSlide((currentSlide) => (currentSlide + 1) % dashboardSlides.length)}
+          aria-controls="dashboard-carousel-track"
+          onClick={showNextSlide}
         >
           <ChevronRight size={20} />
         </button>
-        <div className="dashboard-carousel-dots" role="group" aria-label="Choose dashboard highlight">
-          {dashboardSlides.map((dashboardSlide, index) => (
-            <button
-              key={dashboardSlide.eyebrow}
-              type="button"
-              aria-label={`Show highlight ${index + 1}: ${dashboardSlide.eyebrow.toLowerCase()}`}
-              aria-pressed={activeSlide === index}
-              className={activeSlide === index ? "active" : ""}
-              onClick={() => setActiveSlide(index)}
-            />
-          ))}
+        <div className="dashboard-carousel-pagination">
+          <span className="dashboard-carousel-count" aria-hidden="true">
+            <strong>{String(activeSlide + 1).padStart(2, "0")}</strong>
+            <span>/</span>
+            <span>{String(dashboardSlides.length).padStart(2, "0")}</span>
+          </span>
+          <div className="dashboard-carousel-dots" role="group" aria-label="Choose dashboard highlight">
+            {dashboardSlides.map((dashboardSlide, index) => (
+              <button
+                key={dashboardSlide.eyebrow}
+                type="button"
+                aria-label={`Show highlight ${index + 1}: ${dashboardSlide.eyebrow.toLowerCase()}`}
+                aria-pressed={activeSlide === index}
+                className={activeSlide === index ? "active" : ""}
+                onClick={() => goToSlide(index)}
+              />
+            ))}
+          </div>
+        </div>
+        <div
+          className={`dashboard-carousel-progress${isCarouselPaused ? " is-paused" : ""}`}
+          aria-hidden="true"
+        >
+          <div
+            key={`${activeSlide}-${autoplayResetKey}-${isCarouselPaused}`}
+            className="dashboard-carousel-progress-fill"
+            style={{ animationDuration: `${AUTOPLAY_DELAY}ms` }}
+          />
         </div>
       </header>
 
+      <div className="dashboard-layout-toolbar">
+        <div className="dashboard-layout-toolbar-heading">
+          <div>
+            <strong>Dashboard workspace</strong>
+            <span>Arrange the panels that matter to your role.</span>
+          </div>
+          <button
+            type="button"
+            className="chart-toggle"
+            aria-expanded={isCustomizingDashboard}
+            aria-controls={isCustomizingDashboard ? "dashboard-layout-settings" : undefined}
+            onClick={() => setIsCustomizingDashboard((current) => !current)}
+          >
+            <SlidersHorizontal size={14} />
+            {isCustomizingDashboard ? "Done customizing" : "Customize dashboard"}
+          </button>
+        </div>
+        {isCustomizingDashboard && (
+          <div id="dashboard-layout-settings" className="dashboard-layout-settings">
+            <p>Choose visible panels. Use the arrow buttons or drag handles to reorder them.</p>
+            <div className="dashboard-widget-visibility-list">
+              {dashboardWidgets.map((widget) => (
+                <label key={widget.id}>
+                  <input
+                    type="checkbox"
+                    checked={dashboardLayout.visible.includes(widget.id)}
+                    onChange={(event) => toggleDashboardWidget(widget.id, event.target.checked)}
+                  />
+                  {widget.label}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        {dashboardLayoutError && <p className="dashboard-layout-error" role="status">{dashboardLayoutError}</p>}
+        {fullscreenError && <p className="dashboard-layout-error" role="status">{fullscreenError}</p>}
+      </div>
+
+      <div className="dashboard-widgets-list">
+      {dashboardLayout.visible.includes("context") && (
+      <DashboardWidget
+        id="context"
+        label="Active project"
+        order={dashboardWidgetOrder.indexOf("context")}
+        isCustomizing={isCustomizingDashboard}
+        onMove={moveDashboardWidget}
+        onHide={(id) => toggleDashboardWidget(id, false)}
+        onDragStart={startDashboardWidgetDrag}
+        onDrop={dropDashboardWidget}
+      >
       <section className="dashboard-context" aria-labelledby="dashboard-context-title">
         <div className="dashboard-context-project">
           <span className="dashboard-context-icon"><BriefcaseBusiness size={19} /></span>
@@ -397,10 +917,23 @@ function Dashboard({ activeProject, projects = [] }) {
           </Link>
         </div>
         <p className="dashboard-data-disclaimer" role="note">
-          <strong>Important:</strong> The project totals below use saved, non-archived project profiles. The charts, report list, and map are illustrative sample data—not live readings and not linked to a project profile.
+          <strong>Important:</strong> Portfolio indicators use saved, non-archived project profiles. Production targets and cost estimates are summaries, not live readings or actual expenditure.
         </p>
       </section>
+      </DashboardWidget>
+      )}
 
+      {dashboardLayout.visible.includes("kpis") && (
+      <DashboardWidget
+        id="kpis"
+        label="Portfolio indicators"
+        order={dashboardWidgetOrder.indexOf("kpis")}
+        isCustomizing={isCustomizingDashboard}
+        onMove={moveDashboardWidget}
+        onHide={(id) => toggleDashboardWidget(id, false)}
+        onDragStart={startDashboardWidgetDrag}
+        onDrop={dropDashboardWidget}
+      >
       <section className="dashboard-kpis" aria-label="Key performance indicators">
         <button
           type="button"
@@ -412,7 +945,7 @@ function Dashboard({ activeProject, projects = [] }) {
             <Layers size={21} />
           </span>
           <span className="kpi-label">Projects in portfolio</span>
-          <strong>{liveProjects.length}</strong>
+          <strong aria-label={`${liveProjects.length} projects in portfolio`}><AnimatedMetric value={liveProjects.length} prefersReducedMotion={prefersReducedMotion} /></strong>
           <small>{activeProjectCount} active · {developmentProjectCount} in development · {completedProjectCount} completed · {delayedProjectCount} delayed</small>
           <span className="kpi-action-hint">Manage projects <ChevronRight size={13} /></span>
         </button>
@@ -427,7 +960,7 @@ function Dashboard({ activeProject, projects = [] }) {
             <Activity size={21} />
           </span>
           <span className="kpi-label">Combined annual production target</span>
-          <strong>{combinedProductionTarget ? new Intl.NumberFormat().format(combinedProductionTarget) : "—"} <em>MT</em></strong>
+          <strong aria-label={combinedProductionTarget ? `${new Intl.NumberFormat().format(combinedProductionTarget)} MT annual production target` : "No annual production target recorded"}>{combinedProductionTarget ? <AnimatedMetric value={combinedProductionTarget} prefersReducedMotion={prefersReducedMotion} /> : "—"} <em>MT</em></strong>
           <small>Across {liveProjects.length} non-archived project profiles · target, not actual output</small>
           <span className="kpi-action-hint">Review project targets <ChevronRight size={13} /></span>
         </button>
@@ -442,163 +975,77 @@ function Dashboard({ activeProject, projects = [] }) {
             <Wallet size={21} />
           </span>
           <span className="kpi-label">Estimated project cost</span>
-          <strong>{combinedProjectCost ? new Intl.NumberFormat().format(combinedProjectCost) : "—"} <em>₹ crore</em></strong>
+          <strong aria-label={combinedProjectCost ? `${new Intl.NumberFormat().format(combinedProjectCost)} crore estimated project cost` : "No estimated project cost recorded"}>{combinedProjectCost ? <AnimatedMetric value={combinedProjectCost} prefersReducedMotion={prefersReducedMotion} /> : "—"} <em>₹ crore</em></strong>
           <small>Combined estimate · not actual expenditure</small>
           <span className="kpi-action-hint">Review project estimates <ChevronRight size={13} /></span>
         </button>
 
       </section>
+      </DashboardWidget>
+      )}
 
-      <section id="dashboard-mine-map" className="dashboard-panel dashboard-map-panel" aria-labelledby="mine-map-title">
-        <div className="panel-heading dashboard-map-heading">
-          <div>
-            <h2 id="mine-map-title">
-              <MapPinned size={17} /> Mine operations map
-            </h2>
-            <p>Illustrative mine locations and operating status · sample coordinates</p>
+      {dashboardLayout.visible.includes("map") && (
+      <DashboardWidget
+        id="map"
+        label="Mining map overview"
+        order={dashboardWidgetOrder.indexOf("map")}
+        isCustomizing={isCustomizingDashboard}
+        onMove={moveDashboardWidget}
+        onHide={(id) => toggleDashboardWidget(id, false)}
+        onDragStart={startDashboardWidgetDrag}
+        onDrop={dropDashboardWidget}
+      >
+        <section className="dashboard-map-overview dashboard-panel" aria-labelledby="dashboard-map-overview-title">
+          <div className="panel-heading dashboard-map-heading">
+            <div>
+              <h2 id="dashboard-map-overview-title"><MapPinned size={17} /> Mining map overview</h2>
+              <p>Click a sector or borehole to inspect its location. Use Geology &amp; GIS for full exploration tools.</p>
+            </div>
+            <label className="dashboard-map-block-filter">
+              Active sample block
+              <select aria-label="Dashboard map sample block" value={dataset.id} onChange={(event) => onDatasetChange(event.target.value)}>
+                {miningDatasets.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <div className="dashboard-map-zoom-controls" role="group" aria-label="Dashboard map zoom">
+              <button type="button" aria-label="Zoom in on dashboard map" onClick={() => setMapZoom((zoom) => Math.min(1.75, zoom + 0.25))}><ZoomIn size={15} /></button>
+              <button type="button" aria-label="Zoom out on dashboard map" onClick={() => setMapZoom((zoom) => Math.max(0.75, zoom - 0.25))}><ZoomOut size={15} /></button>
+            </div>
           </div>
-          <label className="mine-map-filter">
-            <span>Show</span>
-            <select
-              aria-label="Filter mine sites by operating status"
-              value={mineStatusFilter}
-              onChange={(event) => changeMineStatusFilter(event.target.value)}
-            >
-              <option>All sites</option>
-              <option>Operating</option>
-              <option>Monitoring</option>
-              <option>Maintenance</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="dashboard-map-layout">
-          <div className={`mine-map-viewport ${showGoogleMap && !showTerrain ? "terrain-hidden" : ""}`}>
-            {showGoogleMap ? (
-              <GoogleMineMap
-                sites={filteredMineSites}
-                selectedSiteId={selectedMine?.id}
-                onSelect={setSelectedMineId}
-                zoom={mapZoom}
-                showTerrain={showTerrain}
-                showLabels={showMineLabels}
-                statusColors={mineStatusColors}
-                onError={setGoogleMapsUnavailable}
-              />
-            ) : (
-              <OpenStreetMapMineMap
-                key={mineStatusFilter}
-                sites={filteredMineSites}
-                selectedSiteId={selectedMine?.id}
-                onSelect={setSelectedMineId}
-                zoom={mapZoom}
-                showLabels={showMineLabels}
-                statusColors={mineStatusColors}
-              />
-            )}
-            <div className="mine-map-controls" aria-label="Map controls">
-              <button
-                type="button"
-                aria-label="Zoom in"
-                title="Zoom in"
-                disabled={mapZoom >= 1.5}
-                onClick={() => setMapZoom((zoom) => Math.min(1.5, Number((zoom + 0.1).toFixed(1))))}
-              >
-                <ZoomIn size={16} />
-              </button>
-              <button
-                type="button"
-                aria-label="Zoom out"
-                title="Zoom out"
-                disabled={mapZoom <= 0.8}
-                onClick={() => setMapZoom((zoom) => Math.max(0.8, Number((zoom - 0.1).toFixed(1))))}
-              >
-                <ZoomOut size={16} />
-              </button>
-              <button
-                type="button"
-                aria-label="Reset map zoom"
-                title="Reset map zoom"
-                onClick={() => setMapZoom(1)}
-              >
-                <RotateCcw size={15} />
-              </button>
-              {showGoogleMap && (
-                <>
-                  <span className="mine-map-control-divider" />
-                  <button
-                    type="button"
-                    className={showTerrain ? "active" : ""}
-                    aria-label={`${showTerrain ? "Hide" : "Show"} terrain layer`}
-                    aria-pressed={showTerrain}
-                    title="Toggle terrain layer"
-                    onClick={() => setShowTerrain((visible) => !visible)}
-                  >
-                    <Factory size={15} />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className={showMineLabels ? "active" : ""}
-                aria-label={`${showMineLabels ? "Hide" : "Show"} mine labels`}
-                aria-pressed={showMineLabels}
-                title="Toggle mine labels"
-                onClick={() => setShowMineLabels((visible) => !visible)}
-              >
-                <MapPinned size={15} />
-              </button>
-            </div>
-            <span className="mine-map-scale">
-              {showGoogleMap
-                ? "Google Maps · sample site coordinates"
-                : "OpenStreetMap · sample site coordinates"}
-            </span>
+          <div className="dashboard-map-view">
+            <OpenStreetMapMineMap
+              features={dataset.geojson.features}
+              showSectorBoundaries={intelligencePreferences?.showGeologySectors ?? true}
+              boreholes={intelligencePreferences?.showBoreholeMarkers === false ? [] : dataset.boreholes}
+              selectedSectorId={selectedSector?.id}
+              onSelectSector={onSelectSector}
+              zoom={mapZoom}
+              showLabels={false}
+            />
           </div>
+          <div className="dashboard-map-selection" aria-live="polite">
+            <span><strong>{selectedSector?.properties.name}</strong> · Grade {selectedSector?.properties.grade}% · Water risk {selectedSector?.properties.waterRisk}%</span>
+            <Link to={primaryWorkspacePath}>
+              Open {primaryWorkspaceLabel} <ChevronRight size={14} />
+            </Link>
+          </div>
+        </section>
+      </DashboardWidget>
+      )}
 
-          <aside className="mine-map-details" aria-live="polite">
-            <div className="mine-map-site-count">
-              <span>PROJECT SITES</span>
-              <strong>{filteredMineSites.length}<small> / {mineSites.length}</small></strong>
-            </div>
-            {selectedMine ? (
-              <div className="mine-map-selected-site">
-                <span className="mine-site-status" style={{ "--mine-status-color": mineStatusColors[selectedMine.status] }}>
-                  <span /> {selectedMine.status}
-                </span>
-                <h3>{selectedMine.name}</h3>
-                <p>{selectedMine.region} · Sample project location</p>
-                <div className="mine-site-production">
-                  <span>Monthly output</span>
-                  <strong>{selectedMine.production ? `${selectedMine.production} kt` : "Paused"}</strong>
-                </div>
-                <div className="mine-map-links">
-                  <Link to="/analysis">View analysis <ChevronRight size={14} /></Link>
-                  <Link to="/reports">Reports <ChevronRight size={14} /></Link>
-                </div>
-              </div>
-            ) : (
-              <p className="mine-map-empty">No sites match this filter.</p>
-            )}
-            <div className="mine-map-legend" aria-label="Map status legend">
-              {Object.entries(mineStatusColors).map(([status, color]) => (
-                <button
-                  type="button"
-                  key={status}
-                  className={mineStatusFilter === status ? "active" : ""}
-                  aria-pressed={mineStatusFilter === status}
-                  onClick={() => changeMineStatusFilter(mineStatusFilter === status ? "All sites" : status)}
-                >
-                  <span style={{ background: color }} /> {status}
-                </button>
-              ))}
-            </div>
-          </aside>
-        </div>
-      </section>
-
+      {roleReportContent.showEnvironmental && dashboardLayout.visible.includes("production-environment") && (
+      <DashboardWidget
+        id="production-environment"
+        label="Production and environmental trends"
+        order={dashboardWidgetOrder.indexOf("production-environment")}
+        isCustomizing={isCustomizingDashboard}
+        onMove={moveDashboardWidget}
+        onHide={(id) => toggleDashboardWidget(id, false)}
+        onDragStart={startDashboardWidgetDrag}
+        onDrop={dropDashboardWidget}
+      >
       <section className="dashboard-chart-grid">
-        <article id="dashboard-production-chart" className="dashboard-panel">
+        {roleReportContent.showProduction && <article id="dashboard-production-chart" data-fullscreen-chart="dashboard-production-chart" className="dashboard-panel">
           <div className="panel-heading">
             <div>
               <h2>
@@ -616,6 +1063,9 @@ function Dashboard({ activeProject, projects = [] }) {
               <option value="6">Last 6 months</option>
               <option value="12">Last 12 months</option>
             </select>
+            <button type="button" className="chart-toggle dashboard-fullscreen-button" aria-label={`${fullscreenChartId === "dashboard-production-chart" ? "Exit" : "Open"} production chart full screen`} onClick={() => toggleChartFullscreen("dashboard-production-chart")}>
+              {fullscreenChartId === "dashboard-production-chart" ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
           </div>
 
           <button
@@ -676,9 +1126,9 @@ function Dashboard({ activeProject, projects = [] }) {
               <button type="button" onClick={() => setSelectedProductionMonth(null)}>Clear</button>
             </p>
           )}
-        </article>
+        </article>}
 
-        <article className="dashboard-panel">
+        {roleReportContent.showEnvironmental && <article id="dashboard-environment-chart" data-fullscreen-chart="dashboard-environment-chart" className="dashboard-panel">
           <div className="panel-heading">
             <div>
               <h2>
@@ -686,6 +1136,9 @@ function Dashboard({ activeProject, projects = [] }) {
               </h2>
               <p>Click a month to inspect environmental indices</p>
             </div>
+            <button type="button" className="chart-toggle dashboard-fullscreen-button" aria-label={`${fullscreenChartId === "dashboard-environment-chart" ? "Exit" : "Open"} environmental chart full screen`} onClick={() => toggleChartFullscreen("dashboard-environment-chart")}>
+              {fullscreenChartId === "dashboard-environment-chart" ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
           </div>
 
           <button
@@ -748,18 +1201,34 @@ function Dashboard({ activeProject, projects = [] }) {
               <button type="button" onClick={() => setSelectedEnvironmentMonth(null)}>Clear</button>
             </p>
           )}
-        </article>
+        </article>}
       </section>
+      </DashboardWidget>
+      )}
 
-      <section className="dashboard-chart-grid">
-        <article className="dashboard-panel">
+      {dashboardLayout.visible.includes("activity-reports") && (
+      <DashboardWidget
+        id="activity-reports"
+        label={`${roleReportContent.title} activity charts`}
+        order={dashboardWidgetOrder.indexOf("activity-reports")}
+        isCustomizing={isCustomizingDashboard}
+        onMove={moveDashboardWidget}
+        onHide={(id) => toggleDashboardWidget(id, false)}
+        onDragStart={startDashboardWidgetDrag}
+        onDrop={dropDashboardWidget}
+      >
+      <section className="dashboard-chart-grid" style={{ gridTemplateColumns: roleReportContent.showActivityDistribution ? undefined : "1fr" }}>
+        {roleReportContent.showActivityDistribution && <article id="dashboard-activity-chart" data-fullscreen-chart="dashboard-activity-chart" className="dashboard-panel">
           <div className="panel-heading">
             <div>
               <h2>
-                <Mountain size={16} /> Activity Distribution
+                <Mountain size={16} /> {role === "mining_engineer" ? "Engineering Activity" : role === "geologist" ? "Geology Activity" : role === "compliance_reporting" ? "Environment & Safety Activity" : "Operations Activity"}
               </h2>
               <p>Click a chart segment or category to highlight it.</p>
             </div>
+            <button type="button" className="chart-toggle dashboard-fullscreen-button" aria-label={`${fullscreenChartId === "dashboard-activity-chart" ? "Exit" : "Open"} activity chart full screen`} onClick={() => toggleChartFullscreen("dashboard-activity-chart")}>
+              {fullscreenChartId === "dashboard-activity-chart" ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
           </div>
 
           <div className="dashboard-pie-layout">
@@ -767,7 +1236,7 @@ function Dashboard({ activeProject, projects = [] }) {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={activityData}
+                    data={roleActivityData}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"
@@ -785,7 +1254,7 @@ function Dashboard({ activeProject, projects = [] }) {
                     }
                     style={{ cursor: "pointer" }}
                   >
-                    {activityData.map((entry) => (
+                    {roleActivityData.map((entry) => (
                       <Cell
                         key={entry.name}
                         fill={entry.color}
@@ -806,7 +1275,7 @@ function Dashboard({ activeProject, projects = [] }) {
             </div>
 
             <div className="dashboard-legend">
-              {activityData.map((activity) => (
+              {roleActivityData.map((activity) => (
                 <button
                   key={activity.name}
                   className={`dashboard-legend-row ${
@@ -836,15 +1305,15 @@ function Dashboard({ activeProject, projects = [] }) {
               </p>
             </div>
           </div>
-        </article>
+        </article>}
 
-        <article className="dashboard-panel">
+        <article id="dashboard-monthly-reports-chart" data-fullscreen-chart="dashboard-monthly-reports-chart" className="dashboard-panel">
           <div className="panel-heading">
             <div>
               <h2>
-                <FileText size={16} /> Monthly Report Activity
+                <FileText size={16} /> {roleReportContent.title} Activity
               </h2>
-              <p>Click a month for totals; toggle categories below</p>
+              <p>Monthly activity for this role’s report categories</p>
             </div>
 
             <select
@@ -856,6 +1325,9 @@ function Dashboard({ activeProject, projects = [] }) {
               <option value="6">6 months</option>
               <option value="12">12 months</option>
             </select>
+            <button type="button" className="chart-toggle dashboard-fullscreen-button" aria-label={`${fullscreenChartId === "dashboard-monthly-reports-chart" ? "Exit" : "Open"} report activity chart full screen`} onClick={() => toggleChartFullscreen("dashboard-monthly-reports-chart")}>
+              {fullscreenChartId === "dashboard-monthly-reports-chart" ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
           </div>
 
           <div className="dashboard-chart">
@@ -891,13 +1363,8 @@ function Dashboard({ activeProject, projects = [] }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="dashboard-series-controls" role="group" aria-label="Toggle report chart categories">
-            {[
-              ["geological", "Geological", "#146c6c"],
-              ["mining", "Mining", "#168a78"],
-              ["environment", "Environment", "#4f9d98"],
-              ["safety", "Safety", "#8bbdb3"],
-            ].map(([series, label, color]) => (
+          <div className="dashboard-series-controls" role="group" aria-label={`Toggle ${roleReportContent.title.toLowerCase()} chart categories`}>
+            {roleReportContent.series.map(({ key: series, label, color }) => (
               <button
                 key={series}
                 type="button"
@@ -917,14 +1384,9 @@ function Dashboard({ activeProject, projects = [] }) {
             <div className="dashboard-chart-selection" role="status">
               <strong>{selectedReportActivity.month} report activity:</strong>
               <span>
-                {Object.entries({
-                  geological: "Geological",
-                  mining: "Mining",
-                  environment: "Environment",
-                  safety: "Safety",
-                })
-                  .filter(([series]) => visibleReportSeries[series])
-                  .map(([series, label]) => `${label} ${selectedReportActivity[series]}`)
+              {roleReportContent.series
+                  .filter(({ key }) => visibleReportSeries[key])
+                  .map(({ key, label }) => `${label} ${selectedReportActivity[key]}`)
                   .join(" · ") || "No categories selected"}
               </span>
               <button type="button" onClick={() => setSelectedReportMonth(null)}>Clear</button>
@@ -932,12 +1394,25 @@ function Dashboard({ activeProject, projects = [] }) {
           )}
         </article>
       </section>
+      </DashboardWidget>
+      )}
 
+      {dashboardLayout.visible.includes("recent-reports") && (
+      <DashboardWidget
+        id="recent-reports"
+        label={roleReportContent.title}
+        order={dashboardWidgetOrder.indexOf("recent-reports")}
+        isCustomizing={isCustomizingDashboard}
+        onMove={moveDashboardWidget}
+        onHide={(id) => toggleDashboardWidget(id, false)}
+        onDragStart={startDashboardWidgetDrag}
+        onDrop={dropDashboardWidget}
+      >
       <section id="dashboard-recent-reports" className="dashboard-panel dashboard-reports">
         <div className="panel-heading">
           <div>
             <h2>
-              <CalendarDays size={16} /> Recent Reports
+              <CalendarDays size={16} /> {roleReportContent.title}
             </h2>
             <p>Select a report row to view its summary.</p>
           </div>
@@ -959,7 +1434,7 @@ function Dashboard({ activeProject, projects = [] }) {
               </tr>
             </thead>
             <tbody>
-              {recentReports.map((report) => (
+              {roleRecentReports.map((report) => (
                 <tr
                   key={report.id}
                   className={selectedReport === report.id ? "report-selected" : ""}
@@ -1000,14 +1475,14 @@ function Dashboard({ activeProject, projects = [] }) {
         {selectedReport && (
           <div className="dashboard-demo-note">
             <strong>
-              {recentReports.find((report) => report.id === selectedReport)?.name}
+              {roleRecentReports.find((report) => report.id === selectedReport)?.name}
             </strong>
             <p>
               Project:{" "}
-              {recentReports.find((report) => report.id === selectedReport)?.project}
+              {roleRecentReports.find((report) => report.id === selectedReport)?.project}
               {" · "}
               Status:{" "}
-              {recentReports.find((report) => report.id === selectedReport)?.status}
+              {roleRecentReports.find((report) => report.id === selectedReport)?.status}
             </p>
             <p>
               This is sample report metadata. Detailed report content will be
@@ -1016,6 +1491,9 @@ function Dashboard({ activeProject, projects = [] }) {
           </div>
         )}
       </section>
+      </DashboardWidget>
+      )}
+      </div>
     </div>
   );
 }

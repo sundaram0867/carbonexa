@@ -13,10 +13,14 @@ import { ANALYSIS_MINES, ANALYSIS_REPORTS } from '../data/analysisMockData';
 import { exportPdf, exportRows } from '../utils/analysisExport';
 import { analysisService } from '../services/analysisService';
 import { dataMode } from '../services/api';
+import useActiveRole from '../hooks/useActiveRole';
+import { runRoleFunction } from '../services/roleFunctionRegistry';
 
 const formatNumber = (value) => Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 function Analysis() {
+  const { activeRole, canAccess, hasFunction } = useActiveRole();
+  const canWriteWhatIf = canAccess('whatIf', 'write');
   const [searchParams, setSearchParams] = useSearchParams();
   const actionParam = searchParams.get('action');
   const [storedAnalysisData] = useState(() => {
@@ -30,11 +34,11 @@ function Analysis() {
           && ['name', 'desc', 'type', 'project', 'generated', 'status']
             .every((key) => typeof report[key] === 'string')
         ));
-        if (!isValid) throw new Error('Saved analysis reports are invalid.');
+        if (!isValid) throw new Error('Saved analysis summaries are invalid.');
         result.reports = parsedReports;
       }
     } catch {
-      result.errors.push('Saved analysis changes could not be loaded. Showing sample reports.');
+      result.errors.push('Saved analysis changes could not be loaded. Showing sample summaries.');
     }
 
     try {
@@ -185,14 +189,39 @@ function Analysis() {
   // Handle Delete Report
   const handleDeleteReport = (id) => {
     setAnalysisReports(analysisReports.filter(rep => rep.id !== id));
-    setToastMessage('Analysis report deleted successfully.');
+    setToastMessage('Analysis summary deleted successfully.');
     setTimeout(() => setToastMessage(''), 2500);
   };
 
   // Handle Generate Analysis Submit
   const handleGenerateSubmit = (e) => {
     e.preventDefault();
+    if (!canWriteWhatIf) {
+      setToastMessage('Your active role has read-only analysis access.');
+      return;
+    }
     if (!analysisName) return;
+
+    const simulationFn = hasFunction('runExtractionSimulation')
+      ? 'runExtractionSimulation'
+      : hasFunction('simulateBlastImpact')
+        ? 'simulateBlastImpact'
+        : hasFunction('simulateSlopeStability')
+          ? 'simulateSlopeStability'
+          : hasFunction('simulateRecoveryRate')
+            ? 'simulateRecoveryRate'
+            : hasFunction('simulateEmissionsImpact')
+              ? 'simulateEmissionsImpact'
+              : hasFunction('calculateReservePreview')
+                ? 'calculateReservePreview'
+                : null;
+    if (simulationFn) {
+      runRoleFunction(activeRole.id, simulationFn, {
+        name: analysisName,
+        type: analysisType,
+        project: analysisProject,
+      });
+    }
 
     const newReport = {
       id: Date.now(),
@@ -207,7 +236,7 @@ function Analysis() {
     setAnalysisReports([newReport, ...analysisReports]);
     setIsGenerateOpen(false);
     setAnalysisName('');
-    setToastMessage('New analysis report generated successfully!');
+    setToastMessage('Analysis summary saved successfully.');
     setTimeout(() => setToastMessage(''), 2500);
   };
 
@@ -233,7 +262,7 @@ function Analysis() {
       report.id === editingAnalysis.id ? { ...report, ...updatedFields } : report
     )));
     setEditingAnalysis(null);
-    setToastMessage('Analysis report details updated.');
+    setToastMessage('Analysis summary details updated.');
     setTimeout(() => setToastMessage(''), 2500);
   };
 
@@ -362,6 +391,10 @@ function Analysis() {
     };
   }, [activeKpi, selectedMineFilter, drillDateBounds, filteredAnalysisReports]);
 
+  const activeKpiLabel = activeKpi === 'Analysis Reports'
+    ? 'Saved Analysis Summaries'
+    : activeKpi;
+
   return (
     <div className="workspace-page analysis-page" style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto', position: 'relative' }}>
       
@@ -377,11 +410,11 @@ function Analysis() {
         <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
           Home &gt; <span style={{ color: '#0f172a', fontWeight: '500' }}>Analysis</span>
         </div>
-        <div className="workspace-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+        <div className="workspace-header workspace-photo-hero" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#0f172a', margin: '0 0 4px 0' }}>Analysis</h1>
             <p style={{ color: '#64748b', fontSize: '13px', margin: 0 }}>
-              Explore data insights, trends and visual analytics for mining and environmental operations.
+              Investigate filtered mining, geological and environmental data with detailed trends and comparisons. Create and approve formal reports in Reports.
             </p>
           </div>
 
@@ -415,10 +448,11 @@ function Analysis() {
 
             <button 
               className="workspace-primary-action"
+              disabled={!canWriteWhatIf}
               onClick={() => setIsGenerateOpen(true)}
               style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '9px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
             >
-              <Plus size={16} /> Generate Analysis
+              <Plus size={16} /> Save Analysis Summary
             </button>
           </div>
         </div>
@@ -465,9 +499,9 @@ function Analysis() {
           <span style={{ fontSize: '10px', color: '#94a3b8' }}>mines operational</span>
         </div>
 
-        <div className="analysis-kpi-card" role="button" tabIndex={0} onClick={() => setActiveKpi('Analysis Reports')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setActiveKpi('Analysis Reports'); } }} aria-label="Open analysis report records" style={{ background: '#fff', padding: '16px 20px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div className="analysis-kpi-card" role="button" tabIndex={0} onClick={() => setActiveKpi('Analysis Reports')} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setActiveKpi('Analysis Reports'); } }} aria-label="Open saved analysis summary records" style={{ background: '#fff', padding: '16px 20px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>Analysis Reports</span>
+            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>Saved Analysis Summaries</span>
             <div style={{ background: '#fae8ff', padding: '8px', borderRadius: '6px', color: '#9333ea' }}><FileText size={18} /></div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -655,46 +689,46 @@ function Analysis() {
         </div>
       </div>
 
-      {/* Lower Section: Recent Analysis Reports & Mine-wise Output */}
+      {/* Lower Section: Saved Analysis Summaries & Mine-wise Output */}
       <div className="analysis-lower-grid" style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '24px' }}>
         
-        {/* Recent Analysis Reports Table */}
+        {/* Saved Analysis Summaries */}
         <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
           <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
-              <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0 }}>Recent Analysis Reports</h3>
+              <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0 }}>Saved Analysis Summaries</h3>
             </div>
-            <div style={{ display: 'flex', gap: '6px' }}><button type="button" className="analysis-quiet-action" onClick={() => { setReportSearch(''); setReportCategory('All categories'); setReportProject('All projects'); setReportDate('All dates'); setReportPage(1); }}>Reset filters</button><button type="button" className="analysis-quiet-action" onClick={() => exportRows(filteredAnalysisReports.map((report) => ({ Name: report.name, Category: report.type, Project: report.project, Generated: report.generated, Status: report.status })), 'carbonexa-analysis-reports', 'csv', 'Analysis reports')}><Download size={13} /> Export</button></div>
+            <div style={{ display: 'flex', gap: '6px' }}><button type="button" className="analysis-quiet-action" onClick={() => { setReportSearch(''); setReportCategory('All categories'); setReportProject('All projects'); setReportDate('All dates'); setReportPage(1); }}>Reset filters</button><button type="button" className="analysis-quiet-action" onClick={() => exportRows(filteredAnalysisReports.map((report) => ({ Name: report.name, Category: report.type, Project: report.project, Saved: report.generated, Status: report.status })), 'carbonexa-analysis-summaries', 'csv', 'Analysis summaries')}><Download size={13} /> Export</button></div>
           </div>
 
           <div className="analysis-report-filters">
-            <input type="search" aria-label="Search reports" placeholder="Search reports or projects" value={reportSearch} onChange={(event) => setReportSearch(event.target.value)} />
-            <select aria-label="Filter reports by category" value={reportCategory} onChange={(event) => setReportCategory(event.target.value)}>
+            <input type="search" aria-label="Search analysis summaries" placeholder="Search summaries or projects" value={reportSearch} onChange={(event) => setReportSearch(event.target.value)} />
+            <select aria-label="Filter summaries by category" value={reportCategory} onChange={(event) => setReportCategory(event.target.value)}>
               <option>All categories</option><option>Production</option><option>Environmental</option><option>Geological</option>
             </select>
-            <select aria-label="Filter reports by project" value={reportProject} onChange={(event) => setReportProject(event.target.value)}>
+            <select aria-label="Filter summaries by project" value={reportProject} onChange={(event) => setReportProject(event.target.value)}>
               <option>All projects</option>{reportProjects.map((project) => <option key={project}>{project}</option>)}
             </select>
-            <select aria-label="Filter reports by date" value={reportDate} onChange={(event) => setReportDate(event.target.value)}>
+            <select aria-label="Filter summaries by date" value={reportDate} onChange={(event) => setReportDate(event.target.value)}>
               <option>All dates</option><option>September 2026</option><option>August 2026</option>
             </select>
-            <select aria-label="Sort analysis reports" value={reportSort} onChange={(event) => setReportSort(event.target.value)}>
+            <select aria-label="Sort analysis summaries" value={reportSort} onChange={(event) => setReportSort(event.target.value)}>
               <option value="generated">Newest</option><option value="name">Name</option><option value="status">Status</option>
             </select>
           </div>
 
           <div className="analysis-table-grid-row" style={{ display: 'grid', gridTemplateColumns: '2fr 1.1fr 1.2fr 90px 90px 64px', padding: '10px 20px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', fontSize: '11px', fontWeight: '600', color: '#64748b' }}>
-            <div>Report Name</div>
+            <div>Summary Name</div>
             <div>Type</div>
             <div>Mine/Project</div>
-            <div>Generated On</div>
+            <div>Saved On</div>
             <div>Status</div>
             <div style={{ textAlign: 'right' }}>Actions</div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', minHeight: '220px', overflowX: 'auto' }}>
             {paginatedAnalysisReports.length === 0 ? (
-              <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>No reports found.</div>
+              <div style={{ padding: '30px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>No saved summaries found.</div>
             ) : (
               paginatedAnalysisReports.map((rep) => (
                 <div key={rep.id} className="analysis-table-grid-row" style={{ display: 'grid', gridTemplateColumns: '2fr 1.1fr 1.2fr 90px 90px 64px', padding: '12px 20px', borderBottom: '1px solid #f1f5f9', alignItems: 'center', fontSize: '12px' }}>
@@ -710,10 +744,10 @@ function Analysis() {
                   <div style={{ fontSize: '11px', color: '#64748b' }}>{rep.generated}</div>
                   <div>{getStatusBadge(rep.status)}</div>
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '4px' }}>
-                    <button type="button" onClick={() => setReportPreview(rep)} title="Preview report" aria-label={`Preview ${rep.name}`} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#146c6c', padding: '2px' }}>
+                    <button type="button" onClick={() => setReportPreview(rep)} title="Preview summary" aria-label={`Preview ${rep.name}`} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#146c6c', padding: '2px' }}>
                       <FileText size={15} />
                     </button>
-                    <button type="button" onClick={() => openAnalysisEditor(rep)} title="Edit report details" aria-label={`Edit ${rep.name}`} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#146c6c', padding: '2px' }}>
+                    <button type="button" onClick={() => openAnalysisEditor(rep)} title="Edit summary details" aria-label={`Edit ${rep.name}`} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#146c6c', padding: '2px' }}>
                       <Pencil size={15} />
                     </button>
                     <button onClick={() => handleDeleteReport(rep.id)} title="Delete" style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#ef4444' }}>
@@ -724,7 +758,7 @@ function Analysis() {
               ))
             )}
           </div>
-          <div className="analysis-report-pagination"><span>{filteredAnalysisReports.length ? `${(currentReportPage - 1) * reportPageSize + 1}–${Math.min(currentReportPage * reportPageSize, filteredAnalysisReports.length)} of ${filteredAnalysisReports.length}` : '0 reports'}</span><div><button type="button" disabled={currentReportPage <= 1} onClick={() => setReportPage((page) => Math.max(1, Math.min(reportPageCount, page - 1)))}>Previous</button><span>Page {currentReportPage} / {reportPageCount}</span><button type="button" disabled={currentReportPage >= reportPageCount} onClick={() => setReportPage((page) => Math.min(reportPageCount, page + 1))}>Next</button></div></div>
+          <div className="analysis-report-pagination"><span>{filteredAnalysisReports.length ? `${(currentReportPage - 1) * reportPageSize + 1}–${Math.min(currentReportPage * reportPageSize, filteredAnalysisReports.length)} of ${filteredAnalysisReports.length}` : '0 summaries'}</span><div><button type="button" disabled={currentReportPage <= 1} onClick={() => setReportPage((page) => Math.max(1, Math.min(reportPageCount, page - 1)))}>Previous</button><span>Page {currentReportPage} / {reportPageCount}</span><button type="button" disabled={currentReportPage >= reportPageCount} onClick={() => setReportPage((page) => Math.min(reportPageCount, page + 1))}>Next</button></div></div>
         </div>
 
         {/* Mine-wise Output Table */}
@@ -773,7 +807,7 @@ function Analysis() {
         <div className="documents-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveKpi(''); }}>
           <div className="documents-modal analysis-drilldown-modal" role="dialog" aria-modal="true" aria-labelledby="analysis-kpi-title">
             <div className="documents-modal-heading">
-              <div><h3 id="analysis-kpi-title">{activeKpi} records</h3><p>Reporting window: {selectedTimeframe} · Mine filter: {selectedMineFilter} · {activeKpi === 'Analysis Reports' ? 'Browser report library' : dataMode === 'mock' ? 'Demonstration data' : 'API records'}</p></div>
+              <div><h3 id="analysis-kpi-title">{activeKpiLabel} records</h3><p>Reporting window: {selectedTimeframe} · Mine filter: {selectedMineFilter} · {activeKpi === 'Analysis Reports' ? 'Browser analysis summary library' : dataMode === 'mock' ? 'Demonstration data' : 'API records'}</p></div>
               <button type="button" className="documents-modal-close" aria-label="Close KPI details" onClick={() => setActiveKpi('')}><X size={16} /></button>
             </div>
             {analysisKpiLoading && <div className="analysis-empty-state">Loading detail records…</div>}
@@ -787,8 +821,8 @@ function Analysis() {
       {reportPreview && (
         <div className="documents-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setReportPreview(null); }}>
           <div className="documents-modal" role="dialog" aria-modal="true" aria-labelledby="analysis-report-preview-title">
-            <div className="documents-modal-heading"><div><h3 id="analysis-report-preview-title">{reportPreview.name}</h3><p>Analysis report preview · {reportPreview.generated}</p></div><button type="button" className="documents-modal-close" aria-label="Close report preview" onClick={() => setReportPreview(null)}><X size={16} /></button></div>
-            <div className="analysis-report-preview"><p>{reportPreview.desc}</p><dl><dt>Category</dt><dd>{reportPreview.type}</dd><dt>Mine / project</dt><dd>{reportPreview.project}</dd><dt>Generated</dt><dd>{reportPreview.generated}</dd><dt>Analysis status</dt><dd>{reportPreview.status}</dd></dl><p className="analysis-data-footnote">This preview contains the report library record. Open the Reports module for report generation and approval workflows.</p></div>
+            <div className="documents-modal-heading"><div><h3 id="analysis-report-preview-title">{reportPreview.name}</h3><p>Saved analysis summary · {reportPreview.generated}</p></div><button type="button" className="documents-modal-close" aria-label="Close summary preview" onClick={() => setReportPreview(null)}><X size={16} /></button></div>
+            <div className="analysis-report-preview"><p>{reportPreview.desc}</p><dl><dt>Category</dt><dd>{reportPreview.type}</dd><dt>Mine / project</dt><dd>{reportPreview.project}</dd><dt>Saved</dt><dd>{reportPreview.generated}</dd><dt>Summary status</dt><dd>{reportPreview.status}</dd></dl><p className="analysis-data-footnote">This is a saved analysis summary record. Use Reports for formal report generation, review and approval.</p></div>
             <div className="documents-modal-actions"><button type="button" className="documents-secondary-action" onClick={() => exportRows([{ Name: reportPreview.name, Description: reportPreview.desc, Category: reportPreview.type, Project: reportPreview.project, Generated: reportPreview.generated, Status: reportPreview.status }], `carbonexa-report-${reportPreview.id}`, 'csv', reportPreview.name)}><Download size={14} /> Export record</button><button type="button" className="documents-secondary-action" onClick={() => setReportPreview(null)}>Close</button></div>
           </div>
         </div>
@@ -809,15 +843,15 @@ function Analysis() {
           <div className="documents-modal" role="dialog" aria-modal="true" aria-labelledby="edit-analysis-title">
             <div className="documents-modal-heading">
               <div>
-                <h3 id="edit-analysis-title">Edit analysis report</h3>
-                <p>Update the report details shown in this workspace.</p>
+                <h3 id="edit-analysis-title">Edit analysis summary</h3>
+                <p>Update the saved summary details shown in this workspace.</p>
               </div>
               <button type="button" className="documents-modal-close" aria-label="Close edit analysis dialog" onClick={() => setEditingAnalysis(null)}>
                 <X size={18} />
               </button>
             </div>
             <form className="documents-edit-form" onSubmit={handleEditAnalysisSubmit}>
-              <label htmlFor="edit-analysis-name">Report name</label>
+              <label htmlFor="edit-analysis-name">Summary name</label>
               <input id="edit-analysis-name" required value={analysisDraft.name} onChange={(event) => setAnalysisDraft({ ...analysisDraft, name: event.target.value })} />
               <label htmlFor="edit-analysis-description">Description</label>
               <input id="edit-analysis-description" required value={analysisDraft.desc} onChange={(event) => setAnalysisDraft({ ...analysisDraft, desc: event.target.value })} />
@@ -885,7 +919,7 @@ function Analysis() {
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
           <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', width: '400px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a' }}>Generate New Analysis</h3>
+              <h3 style={{ margin: 0, fontSize: '18px', color: '#0f172a' }}>Save Analysis Summary</h3>
               <X size={18} style={{ cursor: 'pointer', color: '#64748b' }} onClick={() => setIsGenerateOpen(false)} />
             </div>
 
@@ -929,7 +963,7 @@ function Analysis() {
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
                 <button type="button" onClick={() => setIsGenerateOpen(false)} style={{ background: '#f1f5f9', border: 'none', padding: '8px 14px', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', color: '#334155' }}>Cancel</button>
-                <button className="workspace-primary-action" type="submit" style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Run Analysis</button>
+                <button className="workspace-primary-action" type="submit" style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '6px', fontSize: '13px', cursor: 'pointer', fontWeight: '500' }}>Save Summary</button>
               </div>
             </form>
           </div>

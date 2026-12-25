@@ -1,3 +1,5 @@
+import { serializeCsvRows } from './csvExport.js';
+
 export const projectImportColumns = [
   ['projectId', 'Project ID'],
   ['name', 'Project Name'],
@@ -25,12 +27,11 @@ export const projectImportColumns = [
 const maxExpandedWorksheetBytes = 50 * 1024 * 1024;
 
 export function toProjectCsv(projects) {
-  const escapeValue = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
   const rows = [
     projectImportColumns.map(([, title]) => title),
     ...projects.map((project) => projectImportColumns.map(([key]) => project[key] ?? '')),
   ];
-  return rows.map((row) => row.map(escapeValue).join(',')).join('\r\n');
+  return serializeCsvRows(rows, '\r\n');
 }
 
 export function parseCsv(text) {

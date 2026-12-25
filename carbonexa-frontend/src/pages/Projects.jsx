@@ -471,7 +471,7 @@ function Projects({ projects, activeProjectId, onWorkspaceChange, projectsLoadin
 
   return (
     <main className="workspace-page project-management-page">
-      <header className="project-page-heading">
+      <header className="project-page-heading workspace-photo-hero">
         <div>
           <span className="project-page-eyebrow"><BriefcaseBusiness size={15} /> WORKSPACE MANAGEMENT</span>
           <h1>Your projects, in one place.</h1>
@@ -593,7 +593,20 @@ function Projects({ projects, activeProjectId, onWorkspaceChange, projectsLoadin
           </div>
 
           {projectsLoading ? (
-            <div className="project-search-empty" role="status"><strong>Loading project directory…</strong></div>
+            <div className="project-loading-grid" role="status" aria-busy="true">
+              <span className="project-sr-only">Loading project directory…</span>
+              {Array.from({ length: 3 }, (_, index) => (
+                <article className="project-loading-card" key={`project-loading-${index}`} aria-hidden="true">
+                  <div className="project-loading-heading">
+                    <span className="project-skeleton-block project-skeleton-icon" />
+                    <div><span className="project-skeleton-block project-skeleton-title" /><span className="project-skeleton-block project-skeleton-subtitle" /></div>
+                  </div>
+                  <span className="project-skeleton-block project-skeleton-description" />
+                  <span className="project-skeleton-block project-skeleton-details" />
+                  <span className="project-skeleton-block project-skeleton-action" />
+                </article>
+              ))}
+            </div>
           ) : projects.length ? (
             filteredProjects.length ? (
               directoryView === 'grid' ? <div className="project-card-list">

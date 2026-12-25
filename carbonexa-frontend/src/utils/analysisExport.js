@@ -1,4 +1,5 @@
-const quoteCsv = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
+import { quoteCsvCell } from './csvExport.js';
+
 const escapeHtml = (value) => String(value ?? '')
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')
@@ -13,7 +14,10 @@ export function exportRows(rows, filename, format = 'csv', title = 'Analysis exp
     const table = `<table><thead><tr>${columns.map((key) => `<th>${escapeHtml(key)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${columns.map((key) => `<td>${escapeHtml(row[key])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     blob = new Blob([`<html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${table}</body></html>`], { type: 'application/vnd.ms-excel;charset=utf-8' });
   } else {
-    const csv = [columns.map(quoteCsv).join(','), ...rows.map((row) => columns.map((key) => quoteCsv(row[key])).join(','))].join('\r\n');
+    const csv = [
+      columns.map(quoteCsvCell).join(','),
+      ...rows.map((row) => columns.map((key) => quoteCsvCell(row[key])).join(',')),
+    ].join('\r\n');
     blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' });
   }
   const url = URL.createObjectURL(blob);

@@ -299,7 +299,7 @@ function Archives() {
           Home &gt; <span style={{ color: '#0f172a', fontWeight: '500' }}>Archives</span>
         </div>
         
-        <div className="workspace-banner archives-banner" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', borderRadius: '12px', padding: '24px 32px', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 15px rgba(15, 23, 42, 0.2)' }}>
+        <div className="workspace-banner archives-banner workspace-photo-hero" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', borderRadius: '12px', padding: '24px 32px', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 4px 15px rgba(15, 23, 42, 0.2)' }}>
           <div>
             <h1 style={{ fontSize: '24px', fontWeight: '700', margin: '0 0 6px 0' }}>Archives</h1>
             <p style={{ fontSize: '13px', margin: 0, opacity: 0.85, maxWidth: '600px' }}>

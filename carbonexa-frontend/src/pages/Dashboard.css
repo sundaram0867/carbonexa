@@ -25,9 +25,6 @@
 .dashboard-heading {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
   min-height: 245px;
   margin-bottom: 20px;
   padding: 30px 64px 42px;
@@ -36,6 +33,30 @@
   border-radius: 16px;
   background: #12354d;
   box-shadow: 0 12px 30px rgba(18, 54, 79, 0.16);
+  touch-action: none;
+}
+
+.dashboard-carousel-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.dashboard-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.dashboard-carousel-slide {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex: 0 0 100%;
+  align-items: center;
+  padding: 30px 64px 42px;
 }
 
 .dashboard-project-visual {
@@ -49,7 +70,7 @@
 .dashboard-project-visual::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(10, 36, 57, 0.96) 0%, rgba(13, 47, 76, 0.86) 42%, rgba(13, 47, 76, 0.24) 100%);
+  background: linear-gradient(105deg, rgba(18, 53, 77, 0.95) 0%, rgba(26, 83, 108, 0.86) 58%, rgba(28, 107, 114, 0.74) 100%);
   content: "";
 }
 
@@ -81,11 +102,11 @@
 
 @keyframes dashboard-project-drift {
   from {
-    transform: translateX(0);
+    transform: translate3d(0, var(--dashboard-parallax-offset, 0px), 0) translateX(0);
   }
 
   to {
-    transform: translateX(-3.8%);
+    transform: translate3d(0, var(--dashboard-parallax-offset, 0px), 0) translateX(-3.8%);
   }
 }
 
@@ -102,19 +123,38 @@
 .dashboard-title-block {
   position: relative;
   z-index: 1;
-  max-width: min(68%, 720px);
-  animation: dashboard-slide-enter 0.35s ease both;
+  width: min(66%, 720px);
 }
 
-@keyframes dashboard-slide-enter {
-  from {
-    opacity: 0.5;
-    transform: translateY(8px);
-  }
+.dashboard-title-block > * {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
 
+.dashboard-carousel-slide.is-active .dashboard-title-block > * {
+  animation: dashboard-slide-copy-enter 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.dashboard-carousel-slide.is-active .dashboard-title-block > :nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.dashboard-carousel-slide.is-active .dashboard-title-block > :nth-child(2) {
+  animation-delay: 130ms;
+}
+
+.dashboard-carousel-slide.is-active .dashboard-title-block > :nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.dashboard-carousel-slide.is-active .dashboard-title-block > :nth-child(4) {
+  animation-delay: 270ms;
+}
+
+@keyframes dashboard-slide-copy-enter {
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -158,8 +198,10 @@
 }
 
 .dashboard-heading-actions {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  z-index: 3;
+  top: 24px;
+  right: 60px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -197,14 +239,37 @@
   right: 14px;
 }
 
-.dashboard-carousel-dots {
+.dashboard-carousel-pagination {
   position: absolute;
   z-index: 2;
   bottom: 14px;
   left: 50%;
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 11px;
   transform: translateX(-50%);
+}
+
+.dashboard-carousel-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: rgba(233, 245, 249, 0.68);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.dashboard-carousel-count strong {
+  color: #a9efd0;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.dashboard-carousel-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .dashboard-carousel-dots button {
@@ -221,6 +286,47 @@
 .dashboard-carousel-dots button.active {
   width: 22px;
   background: #a9efd0;
+}
+
+.dashboard-carousel-progress {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(233, 245, 249, 0.2);
+}
+
+.dashboard-carousel-progress-fill {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(1);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #a9efd0, #52d8a3);
+  animation: dashboard-carousel-progress 4s linear forwards;
+}
+
+.dashboard-carousel-progress.is-paused .dashboard-carousel-progress-fill {
+  animation-play-state: paused;
+}
+
+@keyframes dashboard-carousel-progress {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.dashboard-carousel-arrow:focus-visible,
+.dashboard-carousel-dots button:focus-visible,
+.dashboard-heading .dashboard-autoplay-toggle:focus-visible {
+  outline: 3px solid #a9efd0;
+  outline-offset: 3px;
 }
 
 .dashboard-prototype-badge {
@@ -254,9 +360,23 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
+.dashboard-heading .dashboard-autoplay-toggle {
+  gap: 6px;
+}
+
 .dashboard-heading .chart-toggle:hover {
   border-color: rgba(255, 255, 255, 0.48);
   background: rgba(255, 255, 255, 0.17);
+}
+
+.dashboard-heading .dashboard-autoplay-toggle[aria-pressed="true"] {
+  border-color: #a9efd0;
+  color: #123f4d;
+  background: #a9efd0;
+}
+
+.dashboard-heading .dashboard-autoplay-toggle[aria-pressed="true"]:hover {
+  background: #c4f4dc;
 }
 
 .dashboard-heading .dashboard-export-button {
@@ -775,13 +895,135 @@
 
 /* Mine operations map */
 
+.dashboard-map-workbench {
+  display: grid;
+  gap: 0;
+  margin-bottom: 20px;
+}
+
 .dashboard-map-panel {
   margin-bottom: 20px;
 }
 
 .dashboard-map-heading {
   align-items: center;
-  margin-bottom: 17px;
+  margin-bottom: 12px;
+}
+
+.dashboard-map-overview {
+  margin-bottom: 20px;
+}
+
+.dashboard-map-view {
+  position: relative;
+  min-height: 250px;
+  height: clamp(250px, 30vw, 350px);
+  overflow: hidden;
+  border: 1px solid #dce5eb;
+  border-radius: 12px;
+  isolation: isolate;
+}
+
+.dashboard-map-zoom-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.dashboard-map-zoom-controls button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #dce5eb;
+  border-radius: 8px;
+  color: #35566d;
+  background: #fff;
+  cursor: pointer;
+}
+
+.dashboard-map-zoom-controls button:hover {
+  border-color: #9bb9c8;
+  color: #173f65;
+}
+
+.dashboard-map-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dashboard-map-selection strong {
+  color: #173f65;
+}
+
+.dashboard-map-selection a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  color: #276354;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dashboard-map-selection a:hover {
+  text-decoration: underline;
+}
+
+.app.dark-mode .carbon-dashboard .dashboard-map-view {
+  border-color: var(--workspace-border);
+}
+
+.app.dark-mode .carbon-dashboard .dashboard-map-zoom-controls button {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: #172530;
+}
+
+.app.dark-mode .carbon-dashboard .dashboard-map-selection,
+.app.dark-mode .carbon-dashboard .dashboard-map-selection strong {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .carbon-dashboard .dashboard-map-selection a {
+  color: #a9efd0;
+}
+
+.dashboard-map-block-filter {
+  display: grid;
+  min-width: min(250px, 100%);
+  gap: 5px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dashboard-map-block-filter select {
+  min-height: 36px;
+}
+
+.app.dark-mode .carbon-dashboard .dashboard-map-block-filter {
+  color: var(--workspace-muted);
+}
+
+@media (max-width: 720px) {
+  .dashboard-map-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .dashboard-map-block-filter {
+    flex: 1 1 180px;
+  }
+
+  .dashboard-map-selection {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .mine-map-filter {
@@ -885,9 +1127,86 @@
   user-select: none;
 }
 
+.osm-geology-overlays {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.osm-geology-sector polygon {
+  cursor: pointer;
+  pointer-events: visiblePainted;
+  transition: fill-opacity 0.18s ease, stroke-width 0.18s ease;
+}
+
+.osm-geology-sector polygon:focus-visible {
+  outline: 3px solid #173f65;
+  outline-offset: 3px;
+}
+
+.osm-geology-sector.is-selected polygon {
+  filter: drop-shadow(0 2px 3px rgba(17, 53, 67, 0.35));
+}
+
+.osm-geology-sector.has-environment-alert polygon {
+  filter: drop-shadow(0 0 5px rgba(169, 50, 42, 0.85));
+}
+
+.osm-geology-sector.has-environment-alert.is-selected polygon {
+  filter: drop-shadow(0 1px 5px rgba(169, 50, 42, 0.9));
+}
+
+.osm-geology-sector-label {
+  fill: #173f54;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.86);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
 .osm-mine-map-markers {
   z-index: 1;
   pointer-events: none;
+}
+
+.osm-geology-borehole {
+  position: absolute;
+  z-index: 2;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: #173f65;
+  box-shadow: 0 2px 6px rgba(13, 39, 55, 0.45);
+  font-size: 8px;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.osm-geology-borehole.has-anomaly {
+  background: #c64f3e;
+}
+
+.osm-geology-borehole.has-environment-alert {
+  outline: 3px solid #ffbd52;
+  outline-offset: 2px;
+}
+
+.osm-geology-borehole:focus-visible {
+  outline: 3px solid #a9efd0;
+  outline-offset: 2px;
 }
 
 .osm-mine-marker {
@@ -1414,8 +1733,12 @@
   .dashboard-heading {
     align-items: flex-start;
     flex-direction: column;
-    min-height: 315px;
-    padding: 24px 48px 52px;
+    min-height: 350px;
+    padding: 0;
+  }
+
+  .dashboard-carousel-slide {
+    padding: 24px 48px 102px;
   }
 
   .dashboard-project-visual {
@@ -1423,10 +1746,11 @@
   }
 
   .dashboard-project-visual::after {
-    background: linear-gradient(90deg, rgba(10, 36, 57, 0.94), rgba(13, 47, 76, 0.68));
+    background: linear-gradient(105deg, rgba(18, 53, 77, 0.95) 0%, rgba(26, 83, 108, 0.86) 58%, rgba(28, 107, 114, 0.74) 100%);
   }
 
   .dashboard-title-block {
+    width: 100%;
     max-width: 100%;
   }
 
@@ -1435,8 +1759,16 @@
   }
 
   .dashboard-heading-actions {
+    top: auto;
+    right: 48px;
+    bottom: 43px;
+    left: 48px;
     max-width: none;
     justify-content: flex-start;
+  }
+
+  .dashboard-prototype-badge {
+    display: none;
   }
 
   .dashboard-context {
@@ -1579,6 +1911,26 @@
   }
 }
 
+@media (max-width: 420px) {
+  .dashboard-heading {
+    min-height: 365px;
+  }
+
+  .dashboard-carousel-slide {
+    padding-right: 40px;
+    padding-left: 40px;
+  }
+
+  .dashboard-heading-actions {
+    right: 40px;
+    left: 40px;
+  }
+
+  .dashboard-heading h1 {
+    font-size: 24px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .carbon-dashboard *,
   .carbon-dashboard *::before,
@@ -1590,7 +1942,223 @@
     animation: none;
   }
 
-  .dashboard-title-block {
+  .dashboard-carousel-progress-fill {
+    transform: scaleX(1);
     animation: none;
+  }
+
+  .dashboard-title-block > *,
+  .dashboard-carousel-slide.is-active .dashboard-title-block > * {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+
+.dashboard-layout-toolbar {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 5px 16px rgba(24, 50, 77, 0.045);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dashboard-layout-toolbar-heading,
+.dashboard-layout-toolbar-heading > div {
+  display: flex;
+  align-items: center;
+}
+
+.dashboard-layout-toolbar-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-layout-toolbar-heading > div {
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dashboard-layout-toolbar-heading strong {
+  color: var(--workspace-ink, #17324b);
+  font-size: 12px;
+}
+
+.dashboard-layout-toolbar-heading span,
+.dashboard-layout-settings > p {
+  color: var(--workspace-muted, #667b8f);
+  font-size: 10px;
+}
+
+.dashboard-layout-settings {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--workspace-border, #dce6ee);
+}
+
+.dashboard-layout-settings > p {
+  margin: 0 0 10px;
+}
+
+.dashboard-widget-visibility-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 8px 14px;
+}
+
+.dashboard-widget-visibility-list label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--workspace-ink, #17324b);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dashboard-widget-visibility-list input {
+  accent-color: var(--workspace-accent, #168a78);
+}
+
+.dashboard-layout-error {
+  margin: 10px 0 0;
+  color: #a33b37;
+  font-size: 11px;
+}
+
+.dashboard-widgets-list {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.dashboard-widget-wrapper {
+  min-width: 0;
+}
+
+.dashboard-widget-wrapper.dashboard-reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 420ms ease, transform 420ms ease;
+}
+
+.dashboard-widget-wrapper.dashboard-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.dashboard-widget-manage-row {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 9px;
+  padding: 6px 9px;
+  border: 1px dashed var(--workspace-border, #dce6ee);
+  border-radius: 9px;
+  color: var(--workspace-muted, #667b8f);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.dashboard-widget-drag-handle,
+.dashboard-widget-order-controls,
+.dashboard-widget-order-controls > button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.dashboard-widget-drag-handle {
+  min-width: 0;
+  gap: 7px;
+  border: 0;
+  color: var(--workspace-ink, #17324b);
+  background: transparent;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+  cursor: grab;
+}
+
+.dashboard-widget-drag-handle:active {
+  cursor: grabbing;
+}
+
+.dashboard-widget-drag-handle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dashboard-widget-order-controls {
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.dashboard-widget-order-controls > button {
+  min-height: 28px;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 7px;
+  color: var(--workspace-ink, #17324b);
+  background: var(--workspace-surface, #fff);
+  font-size: 10px;
+}
+
+.dashboard-widget-order-controls > button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dashboard-fullscreen-button {
+  flex: 0 0 auto;
+}
+
+.dashboard-panel:fullscreen {
+  width: 100%;
+  height: 100%;
+  padding: clamp(16px, 3vw, 36px);
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  color: var(--workspace-ink, #17324b);
+  background: var(--workspace-surface, #fff);
+}
+
+.dashboard-panel:fullscreen .dashboard-chart {
+  height: min(62vh, 720px);
+}
+
+@media (max-width: 560px) {
+  .dashboard-layout-toolbar-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-widget-manage-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-widget-order-controls {
+    width: 100%;
+  }
+
+  .dashboard-widget-order-controls .dashboard-widget-hide {
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-widget-wrapper.dashboard-reveal,
+  .dashboard-widget-wrapper.dashboard-reveal.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }

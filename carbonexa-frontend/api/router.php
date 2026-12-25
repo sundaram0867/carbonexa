@@ -89,6 +89,170 @@ function textLength(string $text): int
     return $count === false ? strlen($text) : $count;
 }
 
+function startApiSession(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    session_name('carbonexa_session');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+    session_start();
+}
+
+function currentApiUser(): ?array
+{
+    startApiSession();
+    $user = $_SESSION['carbonexa_user'] ?? null;
+    $allowedRoles = ['engineer_geologist', 'operational_manager', 'compliance_reporting'];
+    if (
+        !is_array($user)
+        || !is_string($user['role'] ?? null)
+        || !in_array($user['role'], $allowedRoles, true)
+    ) {
+        return null;
+    }
+
+    return $user;
+}
+
+function requireApiUser(): ?array
+{
+    $user = currentApiUser();
+    if ($user === null) {
+        sendJson(401, ['error' => 'Sign in to access this Carbonexa API endpoint.']);
+    }
+
+    return $user;
+}
+
+function requireApiRole(array $allowedRoles): ?array
+{
+    $user = requireApiUser();
+    if ($user === null) {
+        return null;
+    }
+    if (!in_array($user['role'], $allowedRoles, true)) {
+        sendJson(403, ['error' => 'Your Carbonexa role is not permitted to perform this action.']);
+        return null;
+    }
+
+    return $user;
+}
+
+function handleDemoLogin(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        header('Allow: POST');
+        sendJson(405, ['error' => 'Use POST to sign in.']);
+        return;
+    }
+
+    $body = requestJson();
+    $email = strtolower(trim(is_string($body['email'] ?? null) ? $body['email'] : ''));
+    $password = is_string($body['password'] ?? null) ? $body['password'] : '';
+    $expectedEmail = strtolower(serverConfig('CARBONEXA_DEMO_EMAIL') ?? 'prathamesh08rt@gmail.com');
+    $expectedPassword = serverConfig('CARBONEXA_DEMO_PASSWORD') ?? '123456789';
+    if (!hash_equals($expectedEmail, $email) || !hash_equals($expectedPassword, $password)) {
+        sendJson(401, ['error' => 'Email or password is incorrect.']);
+        return;
+    }
+
+    $role = $body['role'] ?? 'operational_manager';
+    $allowedRoles = ['engineer_geologist', 'operational_manager', 'compliance_reporting'];
+    if (!is_string($role) || !in_array($role, $allowedRoles, true)) {
+        sendJson(400, ['error' => 'Choose a supported Carbonexa role.']);
+        return;
+    }
+
+    $name = trim(is_string($body['name'] ?? null) ? $body['name'] : 'Prathamesh Tripathi');
+    $organizationName = trim(is_string($body['organization_name'] ?? null) ? $body['organization_name'] : 'Carbonexa Mining Group');
+    if ($name === '' || textLength($name) > 120 || $organizationName === '' || textLength($organizationName) > 200) {
+        sendJson(400, ['error' => 'Name and organization are required and must be within the supported lengths.']);
+        return;
+    }
+
+    startApiSession();
+    session_regenerate_id(true);
+    $_SESSION['carbonexa_user'] = [
+        'email' => $expectedEmail,
+        'name' => $name,
+        'role' => $role,
+        'organization_name' => $organizationName,
+    ];
+    sendJson(200, ['user' => $_SESSION['carbonexa_user']]);
+}
+
+function handleDemoRoleChange(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        header('Allow: POST');
+        sendJson(405, ['error' => 'Use POST to change the demo role.']);
+        return;
+    }
+    $user = requireApiRole(['engineer_geologist', 'operational_manager', 'compliance_reporting']);
+    if ($user === null) {
+        return;
+    }
+    $body = requestJson();
+    $role = $body['role'] ?? null;
+    $allowedRoles = ['engineer_geologist', 'operational_manager', 'compliance_reporting'];
+    if (!is_string($role) || !in_array($role, $allowedRoles, true)) {
+        sendJson(400, ['error' => 'Choose a supported Carbonexa role.']);
+        return;
+    }
+
+    $_SESSION['carbonexa_user']['role'] = $role;
+    sendJson(200, ['user' => $_SESSION['carbonexa_user']]);
+}
+
+function handleDemoProfileUpdate(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'PATCH') {
+        header('Allow: PATCH');
+        sendJson(405, ['error' => 'Use PATCH to update the demo profile.']);
+        return;
+    }
+    $user = requireApiUser();
+    if ($user === null) {
+        return;
+    }
+    $body = requestJson();
+    $name = trim(is_string($body['name'] ?? null) ? $body['name'] : '');
+    $organizationName = trim(is_string($body['organization_name'] ?? null) ? $body['organization_name'] : '');
+    if ($name === '' || textLength($name) > 120 || $organizationName === '' || textLength($organizationName) > 200) {
+        sendJson(400, ['error' => 'Name and organization are required and must be within the supported lengths.']);
+        return;
+    }
+
+    $_SESSION['carbonexa_user']['name'] = $name;
+    $_SESSION['carbonexa_user']['organization_name'] = $organizationName;
+    sendJson(200, ['user' => $_SESSION['carbonexa_user']]);
+}
+
+function handleDemoLogout(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'POST') !== 'POST') {
+        header('Allow: POST');
+        sendJson(405, ['error' => 'Use POST to sign out.']);
+        return;
+    }
+    startApiSession();
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+    }
+    session_destroy();
+    sendJson(200, ['signedOut' => true]);
+}
+
 function truncateText(string $text, int $length): string
 {
     if (preg_match('/^.{0,' . $length . '}/us', $text, $matches) === 1) {
@@ -143,11 +307,82 @@ function geminiErrorMessage(int $statusCode): string
     };
 }
 
+function handleGisQuery(): void
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        header('Allow: POST');
+        sendJson(405, ['error' => 'Use POST to query mine sectors.']);
+        return;
+    }
+
+    $user = requireApiRole(['engineer_geologist', 'operational_manager', 'compliance_reporting']);
+    if ($user === null) {
+        return;
+    }
+    $body = requestJson();
+    $query = $body['query'] ?? null;
+    $role = $user['role'];
+    if (!is_string($query) || trim($query) === '' || textLength($query) > 500) {
+        sendJson(400, ['error' => 'Provide a mine query under 500 characters.']);
+        return;
+    }
+
+    $query = trim($query);
+    $criteria = [];
+    if (preg_match('/\b(high[- ]grade|rich ore|grade above)\b/i', $query) === 1) {
+        $criteria['minGrade'] = 2.5;
+    }
+    if (preg_match('/\b(low[- ]water|low water|water risk)\b/i', $query) === 1) {
+        $criteria['maxWaterRisk'] = 35;
+    }
+    $thresholdIntent = preg_match('/\b(exceed(?:s|ed|ing)?|above|over|high|thresholds?|alert)\b/i', $query) === 1;
+    if ($thresholdIntent && preg_match('/\b(dust|pm2?\.?5|pm10)\b/i', $query) === 1) {
+        $criteria['dustExceeded'] = true;
+    }
+    if ($thresholdIntent && preg_match('/\b(emission|emissions|scope 1|scope 2|carbon)\b/i', $query) === 1) {
+        $criteria['emissionsExceeded'] = true;
+    }
+    if (preg_match('/\b(?:deeper|depth)\s+(?:than|over|above)?\s*(\d{2,4})\s*m?\b/i', $query, $depth) === 1) {
+        $criteria['minDepth'] = (int) $depth[1];
+    }
+    if (preg_match('/\b(anomal(?:y|ies|ous)|alert)\b/i', $query) === 1) {
+        $criteria['anomaliesOnly'] = true;
+    }
+
+    if ($criteria === []) {
+        sendJson(200, [
+            'status' => 'needs-clarification',
+            'criteria' => (object) [],
+            'message' => 'I could not identify a clear spatial filter. Try specifying grade, water risk, dust/emissions thresholds, borehole depth, or anomaly status.',
+            'suggestions' => [
+                'Highlight high-grade ore zones with low water risk',
+                'Show sectors exceeding dust or emission thresholds',
+                'Filter boreholes deeper than 120m with anomaly alerts',
+            ],
+            'provenance' => 'Deterministic prompt parser · illustrative data',
+            'role' => $role,
+        ]);
+        return;
+    }
+
+    sendJson(200, [
+        'status' => 'matched',
+        'criteria' => $criteria,
+        'summary' => 'Structured query parsed for the active Carbonexa demo role.',
+        'provenance' => 'Deterministic prompt parser · illustrative block GeoJSON and synthetic telemetry',
+        'role' => $role,
+    ]);
+}
+
 function handleChat(): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
         header('Allow: POST');
         sendJson(405, ['error' => 'Use POST to send a chat message.']);
+        return;
+    }
+    $user = requireApiRole(['engineer_geologist', 'operational_manager', 'compliance_reporting']);
+    if ($user === null) {
         return;
     }
 
@@ -159,6 +394,12 @@ function handleChat(): void
     }
 
     $requestBody = requestJson();
+    $role = $user['role'];
+    $roleContexts = [
+        'engineer_geologist' => 'Prioritize geology, boreholes, strata, GIS spatial analysis, exploration trends, anomaly detection, and safe interpretation of raw datasets.',
+        'operational_manager' => 'Prioritize daily extraction, equipment utilization, site alerts, resource allocation, production efficiency, safety risks, operational approvals, and concise executive recommendations.',
+        'compliance_reporting' => 'Prioritize data validation, environmental indicators, emissions, audit lineage, report sign-off, regulatory workflows, and clear PDF/CSV export readiness.',
+    ];
     $message = $requestBody['message'] ?? null;
     if (!is_string($message) || trim($message) === '') {
         sendJson(400, ['error' => 'Write a message before sending.']);
@@ -191,7 +432,7 @@ function handleChat(): void
     $requestPayload = json_encode([
         'systemInstruction' => [
             'parts' => [[
-                'text' => "You are Carbonexa AI, an assistant for mining field work, geology, production, reports, and environmental monitoring. Give clear, practical answers. Do not claim access to Carbonexa's live mine data, sensors, reports, or saved documents unless the user provided that information in the chat. Never invent site readings, production numbers, or document contents. For safety-critical field operations, encourage verification against the site's approved procedures and responsible supervisor.",
+                'text' => "You are Carbonexa AI, an assistant for mining field work, geology, production, reports, and environmental monitoring. {$roleContexts[$role]} Give clear, practical answers. Do not claim access to Carbonexa's live mine data, sensors, reports, or saved documents unless the user provided that information in the chat. Never invent site readings, production numbers, or document contents. For safety-critical field operations, encourage verification against the site's approved procedures and responsible supervisor.",
             ]],
         ],
         'contents' => $contents,
@@ -336,6 +577,39 @@ if (!str_starts_with($requestPath, '/api/')) {
     return false;
 }
 
+if ($requestPath === '/api/auth/login') {
+    handleDemoLogin();
+    return;
+}
+
+if ($requestPath === '/api/auth/role') {
+    handleDemoRoleChange();
+    return;
+}
+
+if ($requestPath === '/api/auth/profile') {
+    handleDemoProfileUpdate();
+    return;
+}
+
+if ($requestPath === '/api/auth/logout') {
+    handleDemoLogout();
+    return;
+}
+
+if ($requestPath === '/api/auth/me') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        header('Allow: GET');
+        sendJson(405, ['error' => 'Use GET to load the signed-in profile.']);
+    } else {
+        $user = requireApiUser();
+        if ($user !== null) {
+            sendJson(200, ['user' => $user]);
+        }
+    }
+    return;
+}
+
 if ($requestPath === '/api/health') {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
         header('Allow: GET');
@@ -348,6 +622,11 @@ if ($requestPath === '/api/health') {
 
 if ($requestPath === '/api/chat') {
     handleChat();
+    return;
+}
+
+if ($requestPath === '/api/gis-query') {
+    handleGisQuery();
     return;
 }
 

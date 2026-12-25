@@ -1,23 +1,79 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import carbonexaLogo from '../assets/carbonexa-logo.png';
 import analysisFieldImage from '../assets/section-analysis-field.jpg';
+import { signInDemoUser } from '../services/authService';
+import useActiveRole, { WORK_MAP_ROLE_LABELS, toRbacRoleId } from '../hooks/useActiveRole';
+import RoleSelect from '../components/RoleSelect';
 import './Login.css';
 
-const roles = ['Researcher', 'Admin'];
+const loadPreferredTheme = () => {
+  try {
+    const settings = JSON.parse(localStorage.getItem('carbonexa-settings') || '{}');
+    return settings?.theme === 'Dark' ? 'Dark' : 'Light';
+  } catch {
+    return 'Light';
+  }
+};
 
 function Login() {
+  const navigate = useNavigate();
+  const { switchRole } = useActiveRole('mine_manager');
+  const [theme, setTheme] = useState(loadPreferredTheme);
   const [mode, setMode] = useState('login');
-  const [role, setRole] = useState('Researcher');
+  const [role, setRole] = useState('mine_manager');
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const isRegistering = mode === 'register';
 
-  const handleSubmit = (event) => {
+  useEffect(() => {
+    const handleStorageChange = (event) => {
+      if (event.key !== 'carbonexa-settings') return;
+      try {
+        const settings = JSON.parse(event.newValue || '{}');
+        setTheme(settings?.theme === 'Dark' ? 'Dark' : 'Light');
+      } catch {
+        setTheme('Light');
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.style.colorScheme = theme === 'Dark' ? 'dark' : 'light';
+    document.body.style.backgroundColor = theme === 'Dark' ? '#12191d' : '#f8fafc';
+  }, [theme]);
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setMessage(isRegistering
-      ? 'Account registration is not connected yet. Please contact your Carbonexa administrator for access.'
-      : 'Sign-in is not connected yet. Please contact your Carbonexa administrator for access.');
+    const formData = new FormData(event.currentTarget);
+    try {
+      // TODO: BACKEND INTEGRATION - load the authenticated user's assigned role from GET /api/auth/me after sign-in.
+      const rbacRole = toRbacRoleId(role);
+      const signedIn = await signInDemoUser(
+        String(formData.get('email') || ''),
+        String(formData.get('password') || ''),
+        isRegistering ? false : formData.get('remember') === 'on',
+        {
+          name: isRegistering ? String(formData.get('name') || '') : undefined,
+          role: rbacRole,
+          organization_name: isRegistering ? String(formData.get('organization_name') || '') : undefined,
+        },
+      );
+      if (!signedIn) {
+        setMessage(isRegistering
+          ? 'Demo onboarding uses the displayed demo email and password. Check both fields and try again.'
+          : 'Email or password is incorrect.');
+        return;
+      }
+
+      switchRole(role);
+      navigate('/role-dashboard', { replace: true });
+    } catch (error) {
+      setMessage(error.message || 'Sign-in could not be saved in this browser. Check your browser storage and try again.');
+    }
   };
 
   const changeMode = (nextMode) => {
@@ -28,7 +84,8 @@ function Login() {
 
   return (
     <main
-      className="login-page"
+      className={`login-page${theme === 'Dark' ? ' dark-mode' : ''}`}
+      data-theme={theme.toLowerCase()}
       style={{ '--login-story-image': `url("${analysisFieldImage}")` }}
     >
       <section
@@ -66,30 +123,13 @@ function Login() {
             <span className="login-eyebrow">{isRegistering ? 'JOIN CARBONEXA' : 'WELCOME BACK'}</span>
             <h2>{isRegistering ? 'Create your account' : 'Sign in to your workspace'}</h2>
             <p>{isRegistering
-              ? 'Choose your role and create one account for your workspace.'
+              ? 'Choose a role and organization for this browser-based demo profile. Use the demo credentials to continue.'
               : 'Enter your work email and password to continue.'}</p>
           </div>
 
           <form className="login-form" onSubmit={handleSubmit}>
             {isRegistering && (
               <>
-                <div className="login-role-picker" role="group" aria-label="Choose your account role">
-                  {roles.map((accountRole) => (
-                    <button
-                      type="button"
-                      key={accountRole}
-                      className={role === accountRole ? 'is-selected' : ''}
-                      aria-pressed={role === accountRole}
-                      onClick={() => {
-                        setRole(accountRole);
-                        setMessage('');
-                      }}
-                    >
-                      {accountRole}
-                    </button>
-                  ))}
-                </div>
-
                 <label htmlFor="login-name">Full name</label>
                 <input
                   id="login-name"
@@ -99,8 +139,29 @@ function Login() {
                   autoComplete="name"
                   required
                 />
+                <label htmlFor="login-organization">Organization name</label>
+                <input
+                  id="login-organization"
+                  name="organization_name"
+                  type="text"
+                  placeholder="Your mining organization"
+                  autoComplete="organization"
+                  required
+                />
               </>
             )}
+
+            <label htmlFor="login-role">Assigned workspace role</label>
+            <RoleSelect
+              id="login-role"
+              value={role}
+              ariaLabel="Workspace role"
+              onChange={(event) => {
+                setRole(event.target.value);
+                setMessage('');
+              }}
+              className="login-role-select"
+            />
 
             <label htmlFor="login-email">Work email</label>
             <input
@@ -155,7 +216,9 @@ function Login() {
             {message && <p className="login-message" role="status">{message}</p>}
 
             <button type="submit" className="login-submit">
-              {isRegistering ? `Create ${role} account` : 'Sign in'}
+              {isRegistering
+                ? `Continue as ${WORK_MAP_ROLE_LABELS[role]?.shortLabel || 'Mine Manager'}`
+                : `Sign in as ${WORK_MAP_ROLE_LABELS[role]?.shortLabel || 'Mine Manager'}`}
               <ArrowRight size={17} aria-hidden="true" />
             </button>
           </form>

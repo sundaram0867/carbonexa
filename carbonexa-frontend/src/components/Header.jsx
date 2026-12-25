@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, Search, Bell, Settings as SettingsIcon, X, Moon, Sun, Plus, Clock3, FolderOpen } from 'lucide-react';
+import { Menu, Search, Bell, Settings as SettingsIcon, X, Moon, Sun, Plus, Clock3, FolderOpen, LogOut, MoreHorizontal } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loadNotifications, notificationsUpdatedEvent } from '../data/notifications';
 import { loadRecentSearches, saveRecentSearch, searchWorkspace } from '../services/searchService';
 import { loadRecentActivity, recentActivityUpdatedEvent, recordRecentActivity } from '../services/activityService';
+import { signOutDemoUser } from '../services/authService';
+import useActiveRole, { WORK_MAP_ROLE_LABELS, toRbacRoleId } from '../hooks/useActiveRole';
+import RoleSelect from './RoleSelect';
+import { getReportsWorkspacePath, normalizeRole, roleNavItems, roles } from '../services/rbac';
+import { updateUserRole } from '../services/roleService';
+import { filterSubscribedNotifications, SETTINGS_UPDATED_EVENT } from '../services/settingsPreferences';
 
 const searchablePages = [
-  { label: 'Dashboard', path: '/', description: 'Overview and key metrics' },
+  { label: 'Dashboard', path: '/', description: 'Carousel overview and role-specific shortcuts' },
+  { label: 'Role Workspace', path: '/role-dashboard', description: 'Your role-focused mining workspace' },
+  { label: 'Compliance Workspace', path: '/compliance', description: 'Manage obligations, monitoring and evidence' },
+  { label: 'Intelligence', path: '/intelligence', description: 'GIS queries, forecasts, and regulatory exports' },
   { label: 'Projects', path: '/projects', description: 'Create and manage project profiles' },
   { label: 'Documents', path: '/documents', description: 'Browse and organize files' },
-  { label: 'Reports', path: '/reports', description: 'Create and review reports' },
+  { label: 'Engineering Reports', path: '/reports/engineering', description: 'Mine design, extraction sequence, and production schedule reviews' },
+  { label: 'Geology Reports', path: '/reports/geology', description: 'Geological surveys, boreholes and studies' },
+  { label: 'Operations Reports', path: '/reports/operations', description: 'Production and mine performance reports' },
+  { label: 'Shift Handover', path: '/shift-handover', description: 'Pass operations, equipment, safety, and pending work between shifts' },
+  { label: 'Compliance Reports', path: '/reports/compliance', description: 'Environmental and safety submissions' },
   { label: 'Analysis', path: '/analysis', description: 'Explore operational data' },
   { label: 'AI Assistant', path: '/ai-assistant', description: 'Ask questions about your data' },
   { label: 'Archives', path: '/archives', description: 'Find archived records' },
@@ -26,6 +39,7 @@ function Header({
   projects,
   activeProjectId,
   onProjectChange,
+  user,
 }) {
   const navigate = useNavigate();
   const searchInputRef = useRef(null);
@@ -36,11 +50,28 @@ function Header({
   const [recentActivity, setRecentActivity] = useState(() => loadRecentActivity().items);
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
+  const [mobileHeaderMenuOpen, setMobileHeaderMenuOpen] = useState(false);
+  const [authActionError, setAuthActionError] = useState('');
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 650px)').matches);
   const [unreadCount, setUnreadCount] = useState(() => (
-    loadNotifications().notifications.filter((notification) => !notification.read).length
+    filterSubscribedNotifications(loadNotifications().notifications).filter((notification) => !notification.read).length
   ));
-  const filteredPages = searchablePages.filter((page) => (
+  const activeRole = normalizeRole(user?.role);
+  const { roleId: activeWorkMapRoleId, switchRole } = useActiveRole(activeRole);
+  const handleRoleChange = async (event) => {
+    const nextWorkMapRoleId = event.target.value;
+    switchRole(nextWorkMapRoleId);
+    setAuthActionError('');
+    try {
+      await updateUserRole(toRbacRoleId(nextWorkMapRoleId));
+    } catch (error) {
+      setAuthActionError(error.message || 'Unable to switch role.');
+    }
+  };
+  const availablePages = searchablePages
+    .filter((page) => roleNavItems[activeRole].includes(page.path))
+    .map((page) => page.path === '/role-dashboard' ? { ...page, label: roles[activeRole].dashboardLabel } : page);
+  const filteredPages = availablePages.filter((page) => (
     page.label.toLowerCase().includes(query.trim().toLowerCase())
   ));
   const entityResults = useMemo(() => (
@@ -58,12 +89,14 @@ function Header({
   }, {}), [searchableResults]);
   const recentItems = useMemo(() => recentActivity.slice(0, 4), [recentActivity]);
   const menuExpanded = isMobile ? isSidebarOpen : !isSidebarCollapsed;
+  const profileName = user?.name || 'Carbonexa User';
+  const profileInitials = profileName.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 
   useEffect(() => {
     const mobileQuery = window.matchMedia('(max-width: 650px)');
     const handleViewportChange = (event) => setIsMobile(event.matches);
     const updateUnreadCount = () => {
-      setUnreadCount(loadNotifications().notifications.filter((notification) => !notification.read).length);
+      setUnreadCount(filterSubscribedNotifications(loadNotifications().notifications).filter((notification) => !notification.read).length);
     };
     const updateRecentActivity = () => setRecentActivity(loadRecentActivity().items);
     const handleShortcut = (event) => {
@@ -76,12 +109,14 @@ function Header({
       if (event.key === 'Escape') {
         setSearchOpen(false);
         setQuickActionsOpen(false);
+        setMobileHeaderMenuOpen(false);
         searchInputRef.current?.blur();
       }
     };
 
     window.addEventListener('keydown', handleShortcut);
     window.addEventListener(notificationsUpdatedEvent, updateUnreadCount);
+    window.addEventListener(SETTINGS_UPDATED_EVENT, updateUnreadCount);
     window.addEventListener(recentActivityUpdatedEvent, updateRecentActivity);
     window.addEventListener('storage', updateUnreadCount);
     window.addEventListener('storage', updateRecentActivity);
@@ -89,6 +124,7 @@ function Header({
     return () => {
       window.removeEventListener('keydown', handleShortcut);
       window.removeEventListener(notificationsUpdatedEvent, updateUnreadCount);
+      window.removeEventListener(SETTINGS_UPDATED_EVENT, updateUnreadCount);
       window.removeEventListener(recentActivityUpdatedEvent, updateRecentActivity);
       window.removeEventListener('storage', updateUnreadCount);
       window.removeEventListener('storage', updateRecentActivity);
@@ -121,6 +157,9 @@ function Header({
 
   const openResult = (result) => {
     const searchTerm = query.trim();
+    const destination = result.type === 'Report'
+      ? `${getReportsWorkspacePath(activeRole)}?search=${encodeURIComponent(result.title)}`
+      : result.path;
     if (searchTerm) {
       try {
         saveRecentSearch(searchTerm);
@@ -130,7 +169,7 @@ function Header({
             id: result.id,
             type: result.type,
             title: result.title,
-            path: result.path,
+            path: destination,
           });
         }
       } catch (error) {
@@ -140,7 +179,7 @@ function Header({
         }));
       }
     }
-    navigate(result.path);
+    navigate(destination);
     setQuery('');
     setSearchOpen(false);
   };
@@ -148,6 +187,23 @@ function Header({
   const openQuickAction = (path) => {
     navigate(path);
     setQuickActionsOpen(false);
+    setMobileHeaderMenuOpen(false);
+  };
+
+  const toggleTheme = () => {
+    const nextTheme = theme === 'Dark' ? 'Light' : 'Dark';
+    onThemeChange(nextTheme);
+    setMobileHeaderMenuOpen(false);
+  };
+
+  const handleSignOut = async () => {
+    setAuthActionError('');
+    try {
+      await signOutDemoUser();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      setAuthActionError(error.message || 'Sign-out could not be completed.');
+    }
   };
 
   const handleSearchKeyDown = (event) => {
@@ -278,6 +334,15 @@ function Header({
       </div>
 
       <div className="header-actions" style={{ position: 'relative', zIndex: 1 }}>
+        <div className="header-role-switcher" aria-label="Switch workspace role">
+          <span>Role</span>
+          <RoleSelect
+            value={activeWorkMapRoleId}
+            onChange={handleRoleChange}
+            ariaLabel="Switch workspace role"
+            optionLabel="shortLabel"
+          />
+        </div>
         <div
           className="header-quick-actions"
           onBlur={(event) => {
@@ -299,7 +364,7 @@ function Header({
               <strong>Quick actions</strong>
               <button type="button" role="menuitem" onClick={() => openQuickAction('/projects?action=create')}>Create project</button>
               <button type="button" role="menuitem" onClick={() => openQuickAction('/documents?action=upload')}>Upload document</button>
-              <button type="button" role="menuitem" onClick={() => openQuickAction('/reports?action=generate')}>Generate report</button>
+              <button type="button" role="menuitem" onClick={() => openQuickAction(`${getReportsWorkspacePath(activeRole)}?action=generate`)}>Generate report</button>
               <button type="button" role="menuitem" onClick={() => openQuickAction('/analysis?action=generate')}>Start analysis</button>
               {recentItems.length > 0 && (
                 <section className="header-recent-projects" aria-label="Recent activity">
@@ -319,16 +384,48 @@ function Header({
             </div>
           )}
         </div>
+        <div
+          className="mobile-header-menu-wrap"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setMobileHeaderMenuOpen(false);
+          }}
+        >
+          <button
+            type="button"
+            className="mobile-header-menu-trigger"
+            aria-label="More workspace actions"
+            aria-expanded={mobileHeaderMenuOpen}
+            aria-haspopup="menu"
+            onClick={() => setMobileHeaderMenuOpen((open) => !open)}
+          >
+            <MoreHorizontal size={20} aria-hidden="true" />
+          </button>
+          {mobileHeaderMenuOpen && (
+            <div className="mobile-header-menu" role="menu" aria-label="Workspace actions">
+              <strong>Workspace actions</strong>
+              <button type="button" role="menuitem" onClick={() => openQuickAction('/projects?action=create')}>Create project</button>
+              <button type="button" role="menuitem" onClick={() => openQuickAction('/documents?action=upload')}>Upload document</button>
+              <button type="button" role="menuitem" onClick={() => openQuickAction(`${getReportsWorkspacePath(activeRole)}?action=generate`)}>Generate report</button>
+              <button type="button" role="menuitem" onClick={() => openQuickAction('/analysis?action=generate')}>Start analysis</button>
+              <div className="mobile-header-menu-divider" />
+              <button type="button" role="menuitem" onClick={toggleTheme}>
+                Switch to {theme === 'Dark' ? 'light' : 'dark'} mode
+              </button>
+              <Link to="/notifications" role="menuitem" onClick={() => setMobileHeaderMenuOpen(false)}>
+                Notifications{unreadCount ? ` (${unreadCount} unread)` : ''}
+              </Link>
+              <Link to="/settings" role="menuitem" onClick={() => setMobileHeaderMenuOpen(false)}>Settings</Link>
+              <button type="button" role="menuitem" onClick={handleSignOut}>Log out</button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="header-icon theme-toggle"
           aria-label={`Switch to ${theme === 'Dark' ? 'light' : 'dark'} mode`}
           aria-pressed={theme === 'Dark'}
           title={`Switch to ${theme === 'Dark' ? 'light' : 'dark'} mode`}
-          onClick={() => {
-            const nextTheme = theme === 'Dark' ? 'Light' : 'Dark';
-            onThemeChange(nextTheme);
-          }}
+          onClick={toggleTheme}
         >
           {theme === 'Dark' ? <Sun size={19} /> : <Moon size={19} />}
         </button>
@@ -350,6 +447,15 @@ function Header({
         >
           <SettingsIcon size={20} />
         </Link>
+        <button
+          type="button"
+          className="header-sign-out"
+          onClick={handleSignOut}
+        >
+          <LogOut size={16} aria-hidden="true" />
+          <span>Log out</span>
+        </button>
+        {authActionError && <span className="header-auth-action-error" role="alert">{authActionError}</span>}
       </div>
 
       <Link 
@@ -357,10 +463,10 @@ function Header({
         className="profile" 
         style={{ position: 'relative', zIndex: '1', textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
       >
-        <div className="profile-avatar">PT</div>
+        <div className="profile-avatar">{profileInitials}</div>
         <div className="profile-info">
-          <strong>Prathamesh Tripathi</strong>
-          <span>Admin</span>
+          <strong>{profileName}</strong>
+          <span>{WORK_MAP_ROLE_LABELS[activeWorkMapRoleId]?.shortLabel || roles[activeRole].shortLabel}</span>
         </div>
       </Link>
     </header>

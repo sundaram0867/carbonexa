@@ -1,0 +1,525 @@
+.project-geology-explorer {
+  padding: clamp(18px, 2.4vw, 28px);
+}
+
+.project-geology-project-id,
+.project-geology-kind-label {
+  color: var(--workspace-muted, #667b8f);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.project-geology-project-id {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 999px;
+  background: var(--workspace-surface, #fff);
+}
+
+.project-geology-overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 9px;
+  color: var(--workspace-muted, #667b8f);
+  background: rgba(128, 150, 164, 0.045);
+  font-size: 11px;
+}
+
+.project-geology-overview strong {
+  margin-right: 4px;
+  color: var(--workspace-ink, #17324b);
+  font-size: 13px;
+}
+
+.project-geology-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 200px);
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.project-geology-search-row .gis-borehole-search {
+  margin: 0;
+}
+
+.project-geology-type-filter {
+  display: grid;
+  gap: 5px;
+  color: var(--workspace-muted, #667b8f);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.project-geology-type-filter select {
+  width: 100%;
+  min-height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 8px;
+  color: var(--workspace-ink, #17324b);
+  background: var(--workspace-surface, #fff);
+  font: inherit;
+  font-size: 11px;
+}
+
+.project-geology-error,
+.project-geology-project-empty,
+.project-geology-map-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #775f27;
+  background: #fff8e7;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.project-geology-error {
+  color: #8f352f;
+  background: #fff1ee;
+}
+
+.project-geology-map-layout {
+  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 0.8fr);
+}
+
+.project-geology-map-canvas {
+  min-height: 420px;
+}
+
+.project-geology-map-empty {
+  margin: 0;
+  border-radius: 0;
+  color: var(--workspace-muted, #667b8f);
+  background: var(--workspace-surface, #fff);
+}
+
+.project-geology-legend {
+  flex-wrap: wrap;
+}
+
+.project-geology-legend-borehole,
+.project-geology-legend-gis {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.project-geology-legend-borehole {
+  background: #146c6c;
+}
+
+.project-geology-legend-mine {
+  background: #294b66;
+}
+
+.project-geology-legend-gis {
+  margin-left: 8px;
+  background: #d49a36;
+}
+
+.gis-workbench .osm-project-location {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  color: #fff;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.gis-workbench .osm-project-location > span {
+  display: grid;
+  min-width: 29px;
+  height: 29px;
+  place-items: center;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: #146c6c;
+  box-shadow: 0 2px 6px rgba(20, 45, 56, 0.35);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.gis-workbench .osm-project-location.is-gis > span {
+  color: #352408;
+  background: #e2b24e;
+}
+
+.gis-workbench .osm-project-location.is-project > span {
+  background: #294b66;
+}
+
+.gis-workbench .osm-project-location.is-selected > span {
+  outline: 3px solid rgba(25, 73, 90, 0.34);
+  outline-offset: 2px;
+}
+
+.gis-workbench .osm-project-location > small {
+  max-width: 150px;
+  overflow: hidden;
+  padding: 2px 5px;
+  border-radius: 3px;
+  color: #fff;
+  background: rgba(23, 50, 75, 0.88);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-geology-record-panel > .gis-panel-section-heading {
+  margin-bottom: 8px;
+}
+
+.project-geology-record-list {
+  max-height: 250px;
+  overflow: auto;
+}
+
+.project-geology-record-list button > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.project-geology-record-kind {
+  display: inline-grid;
+  min-width: 25px;
+  height: 20px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 5px;
+  color: #fff;
+  background: #146c6c;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.project-geology-record-kind.is-gis {
+  color: #352408;
+  background: #e2b24e;
+}
+
+.project-geology-record-kind.is-project {
+  background: #294b66;
+}
+
+.project-geology-kind-label {
+  margin: 0 0 8px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.project-geology-created {
+  display: block;
+  margin-top: 9px;
+  color: var(--workspace-muted, #667b8f);
+  font-size: 9px;
+}
+
+.project-geology-project-empty {
+  margin: 14px 0 0;
+  color: var(--workspace-muted, #667b8f);
+  background: rgba(128, 150, 164, 0.07);
+}
+
+.app.dark-mode .project-geology-project-id,
+.app.dark-mode .project-geology-type-filter,
+.app.dark-mode .project-geology-kind-label,
+.app.dark-mode .project-geology-created {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .project-geology-overview,
+.app.dark-mode .project-geology-project-id,
+.app.dark-mode .project-geology-type-filter select {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+}
+
+.app.dark-mode .project-geology-overview strong {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .project-geology-map-empty,
+.app.dark-mode .gis-workbench .osm-project-location > small {
+  color: var(--workspace-ink);
+  background: rgba(28, 42, 53, 0.94);
+}
+
+@media (max-width: 850px) {
+  .project-geology-map-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-geology-map-canvas {
+    min-height: 360px;
+  }
+}
+
+@media (max-width: 550px) {
+  .project-geology-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-geology-overview {
+    gap: 8px 12px;
+  }
+}
+
+.project-geology-explorer {
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(24, 50, 77, 0.08);
+}
+
+.project-geology-explorer > .intelligence-card-heading {
+  align-items: center;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--workspace-border, #dce6ee);
+}
+
+.project-geology-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0 0 15px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.project-geology-overview > span {
+  display: flex;
+  min-width: 0;
+  min-height: 67px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 11px;
+  color: var(--workspace-muted, #53697c);
+  background: linear-gradient(135deg, var(--workspace-surface, #fff), #f6faf8);
+  font-size: 10px;
+}
+
+.project-geology-overview > span > i {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--workspace-accent-strong, #146c6c);
+  background: var(--workspace-accent-soft, #e5f3f0);
+}
+
+.project-geology-overview > span > span {
+  display: grid;
+  gap: 3px;
+}
+
+.project-geology-overview small {
+  color: var(--workspace-muted, #53697c);
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.project-geology-overview strong {
+  margin: 0;
+  color: var(--workspace-ink, #17324b);
+  font-size: 17px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-geology-search-row {
+  grid-template-columns: minmax(0, 1fr) minmax(155px, 210px);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 12px;
+  background: var(--workspace-canvas, #edf4f7);
+}
+
+.project-geology-map-layout {
+  grid-template-columns: minmax(0, 1.75fr) minmax(270px, 0.85fr);
+  gap: 14px;
+}
+
+.project-geology-map-heading {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--workspace-border, #dce6ee);
+  background: linear-gradient(105deg, var(--workspace-surface, #fff), #f4f9f7);
+}
+
+.project-geology-map-heading > div {
+  display: grid;
+  gap: 3px;
+}
+
+.project-geology-map-heading > div > span {
+  color: var(--workspace-muted, #53697c);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.project-geology-map-heading strong {
+  color: var(--workspace-ink, #17324b);
+  font-size: 12px;
+}
+
+.project-geology-map-heading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 999px;
+  color: var(--workspace-muted, #53697c);
+  background: var(--workspace-surface, #fff);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.project-geology-map-heading > span > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3aaf85;
+  box-shadow: 0 0 0 3px rgba(58, 175, 133, 0.13);
+}
+
+.project-geology-map-layout .gis-layer-manager {
+  border-bottom: 1px solid var(--workspace-border, #dce6ee);
+}
+
+.project-geology-record-panel {
+  display: grid;
+  gap: 0;
+  border-color: var(--workspace-border, #dce6ee);
+  background: linear-gradient(180deg, var(--workspace-surface, #fff), #f8fbfa);
+}
+
+.project-geology-record-panel > .gis-panel-section-heading h3 {
+  color: var(--workspace-ink, #17324b);
+  font-size: 13px;
+}
+
+.project-geology-record-list {
+  display: grid;
+  gap: 6px;
+  max-height: 235px;
+}
+
+.project-geology-record-list button {
+  padding: 9px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 8px;
+  color: var(--workspace-ink, #17324b);
+  background: var(--workspace-surface, #fff);
+}
+
+.project-geology-record-list button:hover,
+.project-geology-record-list button.is-selected {
+  border-color: #86bfae;
+  background: #eaf5f1;
+}
+
+.project-geology-record-list button:focus-visible,
+.project-geology-explorer .gis-clear-selection:focus-visible {
+  outline: 3px solid rgba(20, 122, 107, 0.3);
+  outline-offset: 2px;
+}
+
+.project-geology-record-list button > small {
+  margin-left: 32px;
+  color: var(--workspace-muted, #53697c);
+  font-size: 9px;
+}
+
+.project-geology-record-kind {
+  min-width: 29px;
+  height: 21px;
+  border-radius: 6px;
+  background: #147a6b;
+}
+
+.project-geology-record-panel .gis-selected-record {
+  padding: 13px 0 0;
+  border-color: var(--workspace-border, #dce6ee);
+}
+
+.project-geology-record-panel .gis-record-details > div {
+  padding: 7px 8px;
+  border: 1px solid var(--workspace-border, #dce6ee);
+  border-radius: 7px;
+  background: var(--workspace-canvas, #edf4f7);
+}
+
+.app.dark-mode .project-geology-overview > span,
+.app.dark-mode .project-geology-map-heading,
+.app.dark-mode .project-geology-map-heading > span,
+.app.dark-mode .project-geology-record-panel,
+.app.dark-mode .project-geology-record-list button,
+.app.dark-mode .project-geology-record-panel .gis-record-details > div {
+  border-color: var(--workspace-border);
+  color: var(--workspace-ink);
+  background: #192a34;
+}
+
+.app.dark-mode .project-geology-overview small,
+.app.dark-mode .project-geology-map-heading > div > span,
+.app.dark-mode .project-geology-map-heading > span,
+.app.dark-mode .project-geology-record-list button > small {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .project-geology-overview strong,
+.app.dark-mode .project-geology-map-heading strong,
+.app.dark-mode .project-geology-record-panel > .gis-panel-section-heading h3,
+.app.dark-mode .project-geology-record-list button {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .project-geology-record-list button:hover,
+.app.dark-mode .project-geology-record-list button.is-selected {
+  border-color: #4a7569;
+  background: #203b3d;
+}
+
+@media (max-width: 850px) {
+  .project-geology-map-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 550px) {
+  .project-geology-overview { grid-template-columns: 1fr; }
+  .project-geology-overview > span { min-height: 58px; }
+  .project-geology-search-row { padding: 9px; }
+  .project-geology-map-heading { align-items: flex-start; flex-direction: column; }
+}

@@ -1,5 +1,28 @@
 export const reportMockSeed = [
   {
+    id: 6,
+    name: 'Mine Design Review',
+    desc: 'Extraction sequence and production schedule technical review',
+    project: 'Jharia Block',
+    category: 'Engineering',
+    updated: '30 Sep 2026',
+    year: '2026',
+    month: 'Sep',
+    owner: 'Prathamesh Tripathi',
+    initials: 'PT',
+    status: 'In Review',
+    periodStart: '2026-09-01',
+    periodEnd: '2026-09-30',
+    department: 'Mining Engineering',
+    sections: ['Executive summary', 'Design basis', 'Extraction sequence', 'Production schedule', 'Findings', 'Recommendations'],
+    observations: '',
+    recommendations: '',
+    reviewer: 'Anuradha Kulkarni',
+    reviewHistory: [{ status: 'In Review', by: 'Anuradha Kulkarni', at: '2026-09-30T10:00:00.000Z', comment: 'Engineering review in progress.' }],
+    comments: [],
+    versions: [],
+  },
+  {
     id: 1,
     name: 'Geological Survey Report',
     desc: 'Detailed geological assessment and survey data',
@@ -117,6 +140,7 @@ export const reportMockSeed = [
 ];
 
 export const reportTemplates = [
+  { name: 'Mine Design Review Template', desc: 'Design basis, extraction sequence, and production schedule', category: 'Engineering', sections: ['Executive summary', 'Design basis', 'Extraction sequence', 'Production schedule', 'Equipment capacity', 'Findings', 'Recommendations'] },
   { name: 'Geological Survey Template', desc: 'Geological mapping, boreholes and strata observations', category: 'Geological', sections: ['Executive summary', 'Geological observations', 'Borehole references', 'Findings', 'Recommendations'] },
   { name: 'Production Report Template', desc: 'Production, dispatch and target-versus-actual summary', category: 'Mining', sections: ['Executive summary', 'Production overview', 'Production table', 'KPI summary', 'Findings', 'Recommendations'] },
   { name: 'Environmental Report Template', desc: 'Environmental indicators and compliance observations', category: 'Environmental', sections: ['Executive summary', 'Environmental indicators', 'Compliance table', 'Findings', 'Recommendations'] },

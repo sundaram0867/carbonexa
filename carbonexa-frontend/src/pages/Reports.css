@@ -9,6 +9,27 @@
   font-size: 12px;
 }
 
+.reports-page .reports-compliance-link {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #334155;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app.dark-mode .reports-page .reports-compliance-link {
+  border-color: #405d70;
+  color: #d7e4eb;
+  background: #1d394b;
+}
+
 .reports-page .reports-storage-error {
   border-color: #fecaca;
   color: #991b1b;
@@ -642,4 +663,29 @@
   .reports-comparison-grid {
     grid-template-columns: minmax(100px, 0.7fr) repeat(2, minmax(160px, 1fr));
   }
+}
+.reports-page--engineer_geologist {
+  --reports-workspace-accent: #167c8d;
+}
+
+.reports-page--operational_manager {
+  --reports-workspace-accent: #bd7024;
+}
+
+.reports-page--compliance_reporting {
+  --reports-workspace-accent: #39805d;
+}
+
+.reports-page-heading {
+  border-top: 3px solid var(--reports-workspace-accent, #146c6c);
+  padding-top: 12px;
+}
+
+.reports-workspace-kicker {
+  display: inline-block;
+  margin: 0 0 5px;
+  color: var(--reports-workspace-accent, #146c6c);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
 }

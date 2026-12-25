@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
 import { 
   FileText, CheckCircle2, Clock, FileEdit, Plus, Download, Pencil,
@@ -8,8 +9,15 @@ import {
 } from 'lucide-react';
 import { dataMode } from '../config/api';
 import { reportTemplates } from '../data/reportMockData';
+import { getReportWorkspaceConfig } from '../data/reportWorkspaceConfig';
 import { reportService } from '../services/reportService';
+import { normalizeRole } from '../services/rbac';
+import useActiveRole from '../hooks/useActiveRole';
+import { runRoleFunction } from '../services/roleFunctionRegistry';
 import ReportStatusBadge from '../components/reports/ReportStatusBadge';
+import RegulatoryExportPanel from '../components/RegulatoryExportPanel';
+import IntelligenceErrorBoundary from '../components/IntelligenceErrorBoundary';
+import { getMiningDataset, miningDatasets } from '../data/miningIntelligenceData';
 import { useReportLibrary } from '../hooks/useReportLibrary';
 import './Reports.css';
 import {
@@ -25,8 +33,25 @@ import {
   YAxis,
 } from 'recharts';
 
-function Reports() {
+function Reports({
+  role = 'operational_manager',
+  datasetId,
+  onDatasetChange,
+  selectedSectorId,
+  onSelectSector,
+  intelligencePreferences,
+}) {
+  const workspaceRole = normalizeRole(role);
+  const { activeRole, canAccess, hasFunction } = useActiveRole(workspaceRole);
+  const effectiveReportRole = workspaceRole === 'compliance_reporting' ? 'compliance_reporting' : activeRole.id;
+  const workspace = getReportWorkspaceConfig(effectiveReportRole);
+  const canSignOffReports = canAccess('reports', 'full') || hasFunction('approveRegulatoryReport');
+  const canWriteReports = canAccess('reports', 'write');
+  const canExportReports = canAccess('reports', 'read');
   const [searchParams, setSearchParams] = useSearchParams();
+  const dataset = getMiningDataset(datasetId);
+  const selectedSector = dataset.geojson.features.find((item) => item.id === selectedSectorId)
+    || dataset.geojson.features[0];
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
@@ -60,13 +85,14 @@ function Reports() {
     name: '',
     desc: '',
     project: '',
-    category: 'Geological',
+    category: workspace.defaultCategory,
     periodStart: `${today.slice(0, 8)}01`,
     periodEnd: today,
     preparedBy: 'Prathamesh Tripathi',
-    department: 'Geology',
+    department: workspace.defaultDepartment,
     reviewer: '',
-    sections: ['Executive summary', 'Findings', 'Recommendations'],
+    reportType: workspace.defaultReportType,
+    sections: ['Executive summary', ...workspace.sections.slice(1, 3), 'Findings', 'Recommendations'],
     observations: '',
     recommendations: '',
   });
@@ -89,7 +115,7 @@ function Reports() {
   const [schedulesOpen, setSchedulesOpen] = useState(false);
   const [schedules, setSchedules] = useState([]);
   const [customTemplates, setCustomTemplates] = useState([]);
-  const [scheduleForm, setScheduleForm] = useState({ name: '', category: 'Mining', project: '', frequency: 'Monthly', generateOn: today, recipient: '' });
+  const [scheduleForm, setScheduleForm] = useState({ name: '', category: workspace.defaultCategory, project: '', frequency: 'Monthly', generateOn: today, recipient: '' });
   const [sortConfig, setSortConfig] = useState({ key: 'updated', direction: 'desc' });
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
@@ -142,32 +168,30 @@ function Reports() {
   }, [editingReport, isCompareOpen, isExportOpen, isGenerateOpen, isScheduleOpen, schedulesOpen, selectedReport]);
 
   const activeStatuses = ['Draft', 'Pending Review', 'In Review', 'Approved', 'Rejected'];
-  const reportTypes = [
-    'Geological Survey Report',
-    'Monthly Production Report',
-    'Environmental Impact Assessment',
-    'Safety Audit Report',
-    'Hydrogeological Report',
-    'Mining Operations Report',
-    'Project Progress Report',
-    'Custom Report',
+  const reportTypes = workspace.reportTypes;
+  const reportSections = workspace.sections;
+  const workspaceReports = reportsList.filter((report) => {
+    if (workspace.isCentralOversight) return true;
+    if (report.workspaceRole) return report.workspaceRole === effectiveReportRole;
+    return workspace.categories.includes(report.category);
+  });
+  const workspaceTemplates = [
+    ...reportTemplates.filter((template) => workspace.templateCategories.includes(template.category)),
+    ...customTemplates.filter((template) => (
+      workspace.categories.includes(template.category)
+      && (!template.workspaceRole || template.workspaceRole === workspaceRole)
+    )),
+    { name: 'Custom Report', desc: `Build a report with ${workspace.title.toLowerCase()} sections`, category: workspace.defaultCategory, sections: ['Executive summary', ...workspace.sections.slice(1, 3), 'Findings', 'Recommendations'] },
   ];
-  const reportSections = [
-    'Executive summary',
-    'Geological observations',
-    'Borehole references',
-    'Production overview',
-    'Environmental indicators',
-    'Safety observations',
-    'Operations overview',
-    'KPI summary',
-    'Production table',
-    'Compliance table',
-    'Inspection table',
-    'Findings',
-    'Recommendations',
-  ];
-  const projects = [...new Set(reportsList.map((report) => report.project).filter(Boolean))].sort();
+  const workspaceSchedules = schedules.filter((schedule) => (
+    workspace.categories.includes(schedule.category)
+    && (!schedule.workspaceRole || schedule.workspaceRole === workspaceRole)
+  ));
+  const workspaceExports = recentExports.filter((item) => (
+    Array.isArray(item.reportIds)
+    && item.reportIds.some((id) => workspaceReports.some((report) => String(report.id) === String(id)))
+  ));
+  const projects = [...new Set(workspaceReports.map((report) => report.project).filter(Boolean))].sort();
   const setReportListRecord = (record) => {
     setReportsList((currentReports) => {
       const exists = currentReports.some((report) => String(report.id) === String(record.id));
@@ -222,9 +246,13 @@ function Reports() {
       ...current,
       name: template ? template.name.replace(' Template', '') : '',
       desc: template?.desc || '',
-      category: template?.category || 'Geological',
-      reportType: template ? template.name.replace(' Template', '') : 'Geological Survey Report',
-      sections: template?.sections || ['Executive summary', 'Findings', 'Recommendations'],
+      category: template?.category || workspace.defaultCategory,
+      reportType: template?.reportType
+        || (template
+          ? workspace.reportTypes.find((type) => type.includes(template.name.replace(' Template', ''))) || workspace.defaultReportType
+          : workspace.defaultReportType),
+      department: workspace.defaultDepartment,
+      sections: template?.sections || ['Executive summary', ...workspace.sections.slice(1, 3), 'Findings', 'Recommendations'],
       project: '',
       reviewer: '',
     }));
@@ -257,6 +285,7 @@ function Reports() {
   const saveGeneratedReport = async (submitForReview = false) => {
     const reportRecord = {
       ...reportForm,
+      workspaceRole,
       name: reportForm.name.trim(),
       desc: reportForm.desc.trim(),
       project: reportForm.project.trim(),
@@ -300,12 +329,28 @@ function Reports() {
     try {
       let updated;
       if (action === 'submit') {
+        if (!canWriteReports) throw new Error('Your active role does not have report write permission.');
         if (!report.reviewer?.trim()) throw new Error('Assign a reviewer before submitting.');
+        if (hasFunction('submitReportForReview')) {
+          runRoleFunction(activeRole.id, 'submitReportForReview', {
+            reportId: String(report.id),
+            title: report.name,
+            notes: comment.trim(),
+          });
+        }
         updated = await reportService.submitReportForReview(report.id, report.reviewer.trim());
       } else if (action === 'start-review') {
         updated = await reportService.startReportReview(report.id, reviewerName.trim());
       } else if (action === 'approve') {
+        if (!canSignOffReports) throw new Error('Your active role is not authorized to approve reports.');
         if (!reviewerName.trim()) throw new Error('Enter the reviewer name before approving.');
+        if (hasFunction('approveRegulatoryReport')) {
+          runRoleFunction(activeRole.id, 'approveRegulatoryReport', {
+            reportId: String(report.id),
+            notes: comment.trim(),
+            approvedBy: reviewerName.trim(),
+          });
+        }
         updated = await reportService.approveReport(report.id, reviewerName.trim(), comment.trim());
       } else if (action === 'reject') {
         if (!comment.trim()) throw new Error('A reason is required when rejecting a report.');
@@ -326,6 +371,26 @@ function Reports() {
   };
 
   const handleExport = async (reports, format = exportFormat) => {
+    if (!canExportReports) {
+      setExportError('Your active role does not have permission to export reports.');
+      return;
+    }
+    const exportFn = hasFunction('exportApprovedReport')
+      ? 'exportApprovedReport'
+      : hasFunction('exportEnvComplianceReport')
+        ? 'exportEnvComplianceReport'
+        : hasFunction('exportScheduleDraft')
+          ? 'exportScheduleDraft'
+          : null;
+    if (exportFn) {
+      const targetId = Array.isArray(reports) ? reports.map((item) => item.id).join(',') : String(reports?.id || 'export');
+      runRoleFunction(activeRole.id, exportFn, {
+        reportId: targetId,
+        scheduleId: targetId,
+        period: 'current_quarter',
+        format,
+      });
+    }
     setIsExporting(true);
     setExportError('');
     try {
@@ -347,13 +412,14 @@ function Reports() {
     try {
       const schedule = await reportService.scheduleReport({
         ...scheduleForm,
+        workspaceRole,
         name: scheduleForm.name.trim(),
         project: scheduleForm.project.trim(),
         recipient: scheduleForm.recipient.trim(),
       });
       setSchedules((current) => [schedule, ...current]);
       setIsScheduleOpen(false);
-      setScheduleForm({ name: '', category: 'Mining', project: '', frequency: 'Monthly', generateOn: today, recipient: '' });
+      setScheduleForm({ name: '', category: workspace.defaultCategory, project: '', frequency: 'Monthly', generateOn: today, recipient: '' });
       setReportActionError('Schedule saved. Automatic generation requires a connected backend scheduler.');
     } catch (error) {
       setReportActionError(error.message);
@@ -379,6 +445,7 @@ function Reports() {
         category: reportForm.category,
         reportType: reportForm.reportType,
         sections: reportForm.sections,
+        workspaceRole,
       });
       setCustomTemplates((current) => [saved, ...current]);
       setReportActionError(`Template "${saved.name}" saved.`);
@@ -397,7 +464,7 @@ function Reports() {
   };
 
   // Filter Reports logic (Search + Category + Status + Month + Year)
-  const filteredReports = reportsList.filter(rep => {
+  const filteredReports = workspaceReports.filter(rep => {
     const searchable = `${rep.name} ${rep.project} ${rep.category} ${rep.desc} ${rep.owner}`.toLowerCase();
     const matchesSearch = searchable.includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'All' || rep.category === selectedCategory;
@@ -420,10 +487,9 @@ function Reports() {
     { name: 'Draft', value: draftCount, color: '#8b79c9' },
     { name: 'Rejected', value: filteredReports.filter((r) => r.status === 'Rejected').length, color: '#dc6262' },
   ];
-  const monthsData = useMemo(() => {
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return monthNames.map((name) => {
-      const count = reportsList.filter((report) => {
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthsData = monthNames.map((name) => {
+      const count = workspaceReports.filter((report) => {
         const date = report.periodEnd || report.updated;
         const parsed = new Date(date);
         const reportMonth = report.month || (Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleString('en', { month: 'short' }));
@@ -437,7 +503,6 @@ function Reports() {
       }).length;
       return { name, count, val: count };
     });
-  }, [reportsList, selectedCategory, selectedProjectFilter, selectedStatusFilter, selectedYearFilter]);
   const peakMonth = monthsData.reduce((peak, month) => (month.count > peak.count ? month : peak), monthsData[0]);
   const selectedActivityMonth = monthsData.find((month) => month.name === selectedMonthFilter);
   const sortedReports = [...filteredReports].sort((a, b) => {
@@ -461,29 +526,32 @@ function Reports() {
     switch(cat) {
       case 'Geological': return <span style={{ background: '#e0f2fe', color: '#0284c7', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>Geological</span>;
       case 'Mining': return <span style={{ background: '#ffedd5', color: '#c2410c', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>Mining</span>;
+      case 'Engineering': return <span style={{ background: '#e9e8ff', color: '#554fb4', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>Engineering</span>;
       case 'Environmental': return <span style={{ background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>Environmental</span>;
       case 'Safety': return <span style={{ background: '#fee2e2', color: '#dc2626', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>Safety</span>;
       case 'Custom': return <span style={{ background: '#f1f5f9', color: '#475569', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>Custom</span>;
-      default: return null;
+      default: return cat ? <span style={{ background: '#e6f4f1', color: '#146c6c', padding: '2px 8px', borderRadius: '4px', fontSize: '11px' }}>{cat}</span> : null;
     }
   };
 
   return (
-    <div className="workspace-page reports-page" style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto', position: 'relative' }}>
+    <div className={`workspace-page reports-page reports-page--${workspaceRole}`} style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto', position: 'relative' }}>
       
       {/* Breadcrumb & Header */}
-      <div style={{ marginBottom: '20px' }}>
+      <div className="reports-page-heading" style={{ marginBottom: '20px' }}>
         <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
-          Home &gt; <span style={{ color: '#0f172a', fontWeight: '500' }}>Reports</span>
+          Home &gt; <span style={{ color: '#0f172a', fontWeight: '500' }}>{workspace.title}</span>
         </div>
-        <div className="workspace-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div className="workspace-header workspace-photo-hero" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#0f172a', margin: '0 0 4px 0' }}>Reports</h1>
+            <span className="reports-workspace-kicker">{workspace.defaultDepartment.toUpperCase()} · {workspace.schemaKey}</span>
+            <h1 style={{ fontSize: '26px', fontWeight: '700', color: '#0f172a', margin: '0 0 4px 0' }}>{workspace.title}</h1>
             <p style={{ color: '#64748b', fontSize: '13px', margin: 0 }}>
-              Create, review and export mining, geological and environmental reports.
+              {workspace.description}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
+            {workspaceRole === 'compliance_reporting' && <Link to="/compliance" className="reports-compliance-link">Compliance Workspace</Link>}
             <button 
               className="workspace-primary-action"
               onClick={() => openGenerateWorkflow()}
@@ -510,7 +578,7 @@ function Reports() {
       <div className="workspace-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '24px' }}>
         <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedCategory('All'); setSelectedStatusFilter('All'); } }} onClick={() => { setSelectedCategory('All'); setSelectedStatusFilter('All'); }} style={{ background: '#fff', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
           <div>
-            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>Total Reports</span>
+          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>{workspace.metricLabels.total}</span>
             <h2 style={{ fontSize: '22px', fontWeight: '700', color: '#0f172a', margin: '4px 0 0' }}>{filteredReports.length}</h2>
           </div>
           <div style={{ background: '#e0f2fe', padding: '10px', borderRadius: '8px', color: '#0284c7' }}><FileText size={20} /></div>
@@ -518,7 +586,7 @@ function Reports() {
 
         <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedStatusFilter('Approved'); } }} onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'Approved' ? 'All' : 'Approved')} style={{ background: '#fff', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
           <div>
-            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>Approved</span>
+          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>{workspace.metricLabels.approved}</span>
             <h2 style={{ fontSize: '22px', fontWeight: '700', color: '#0f172a', margin: '4px 0 0' }}>{approvedCount}</h2>
           </div>
           <div style={{ background: '#dcfce7', padding: '10px', borderRadius: '8px', color: '#16a34a' }}><CheckCircle2 size={20} /></div>
@@ -526,7 +594,7 @@ function Reports() {
 
         <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedStatusFilter('In Review'); } }} onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'In Review' ? 'All' : 'In Review')} style={{ background: '#fff', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
           <div>
-            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>In Review</span>
+          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>{workspace.metricLabels.review}</span>
             <h2 style={{ fontSize: '22px', fontWeight: '700', color: '#0f172a', margin: '4px 0 0' }}>{inReviewCount}</h2>
           </div>
           <div style={{ background: '#fef3c7', padding: '10px', borderRadius: '8px', color: '#d97706' }}><Clock size={20} /></div>
@@ -534,12 +602,32 @@ function Reports() {
 
         <div role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedStatusFilter('Draft'); } }} onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'Draft' ? 'All' : 'Draft')} style={{ background: '#fff', padding: '18px 20px', borderRadius: '8px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
           <div>
-            <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>Drafts</span>
+          <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '500' }}>{workspace.metricLabels.drafts}</span>
             <h2 style={{ fontSize: '22px', fontWeight: '700', color: '#0f172a', margin: '4px 0 0' }}>{draftCount}</h2>
           </div>
           <div style={{ background: '#fae8ff', padding: '10px', borderRadius: '8px', color: '#9333ea' }}><FileEdit size={20} /></div>
         </div>
       </div>
+
+      {/* Role-Specific Numerical Metrics (Isolated per role schema) */}
+      {Array.isArray(workspace.numericMetrics) && workspace.numericMetrics.length > 0 && (
+        <div
+          className="workspace-metrics"
+          aria-label={`${workspace.title} numerical metrics`}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '20px' }}
+        >
+          {workspace.numericMetrics.map((metric) => (
+            <div
+              key={metric.key}
+              style={{ background: '#f8fcfb', padding: '15px 18px', borderRadius: '8px', border: '1px solid #d7e8e5', display: 'grid', gap: '4px' }}
+            >
+              <span style={{ fontSize: '11px', color: '#5b727e', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.03em' }}>{metric.label}</span>
+              <strong style={{ fontSize: '21px', fontWeight: '700', color: '#17364b' }}>{metric.value}</strong>
+              <small style={{ fontSize: '10px', color: '#6e838e' }}>{metric.note}</small>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Middle Section: Charts & Templates */}
       <div className="reports-feature-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 340px', gap: '24px', marginBottom: '24px' }}>
@@ -547,8 +635,8 @@ function Reports() {
         <section className="reports-chart-panel">
           <div className="reports-chart-heading">
             <div>
-              <h2><BarChart2 size={17} /> Report Activity</h2>
-              <p>Reports created by month</p>
+              <h2><BarChart2 size={17} /> {workspace.activityTitle}</h2>
+              <p>{workspace.activityDescription}</p>
             </div>
             <select
               aria-label="Filter reports by month"
@@ -603,8 +691,8 @@ function Reports() {
         <section className="reports-chart-panel reports-status-panel">
           <div className="reports-chart-heading">
             <div>
-              <h2><PieChart size={17} /> Report Status</h2>
-              <p>Distribution across your report library</p>
+              <h2><PieChart size={17} /> {workspaceRole === 'compliance_reporting' ? 'Validation Status' : 'Report Status'}</h2>
+              <p>{workspaceRole === 'compliance_reporting' ? 'Submission and sign-off status' : 'Distribution across your role report library'}</p>
             </div>
           </div>
           <div className="reports-status-visual">
@@ -650,11 +738,11 @@ function Reports() {
         {/* Report Templates Box */}
         <div style={{ background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0', padding: '16px', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', paddingBottom: '8px', borderBottom: '1px solid #f1f5f9' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Report Templates</span>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>{workspace.title.replace('Reports', 'Templates')}</span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {[...reportTemplates, ...customTemplates, { name: 'Custom Report', desc: 'Build a report with selected sections', category: 'Custom', sections: ['Executive summary', 'Findings', 'Recommendations'] }].map((tpl, i) => (
+            {workspaceTemplates.map((tpl, i) => (
               <div 
                 key={i} 
                 role="button"
@@ -678,7 +766,21 @@ function Reports() {
 
       </div>
 
-      {/* Lower Section: All Reports & Recent Exports */}
+      {workspace.showRegulatoryExports && (
+        <IntelligenceErrorBoundary key={`regulatory-reports-${dataset.id}`}>
+          <RegulatoryExportPanel
+            dataset={dataset}
+            datasetOptions={miningDatasets}
+            onDatasetChange={onDatasetChange}
+            selectedSector={selectedSector}
+            onSelectSector={onSelectSector}
+            role={workspaceRole}
+            environmentalThresholds={intelligencePreferences?.environmentalThresholds}
+          />
+        </IntelligenceErrorBoundary>
+      )}
+
+      {/* Lower Section: role-specific report library and exports */}
       <div className="reports-lower-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '24px' }}>
         
         {/* All Reports Table */}
@@ -686,7 +788,7 @@ function Reports() {
           
           <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              All Reports 
+              {workspace.libraryTitle}
               {selectedStatusFilter !== 'All' && <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0284c7', padding: '2px 8px', borderRadius: '4px' }}>Status: {selectedStatusFilter}</span>}
               {selectedYearFilter !== 'All' && <span style={{ fontSize: '11px', background: '#e0f2fe', color: '#0284c7', padding: '2px 8px', borderRadius: '4px' }}>Year: {selectedYearFilter}</span>}
             </div>
@@ -712,11 +814,7 @@ function Reports() {
                 style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', color: '#334155', cursor: 'pointer' }}
               >
                 <option value="All">All Categories</option>
-                <option value="Geological">Geological</option>
-                <option value="Mining">Mining</option>
-                <option value="Environmental">Environmental</option>
-                <option value="Safety">Safety</option>
-                <option value="Custom">Custom</option>
+                {workspace.categories.map((category) => <option key={category} value={category}>{category}</option>)}
               </select>
 
               <select aria-label="Filter reports by approval status" value={selectedStatusFilter} onChange={(event) => setSelectedStatusFilter(event.target.value)} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', color: '#334155', cursor: 'pointer' }}>
@@ -739,7 +837,7 @@ function Reports() {
                   style={{ border: 'none', background: 'transparent', fontSize: '12px', color: '#334155', outline: 'none', cursor: 'pointer' }}
                 >
                   <option value="All">All Years</option>
-                  {[...new Set(reportsList.map((report) => report.year).filter(Boolean))].sort().reverse().map((year) => <option key={year} value={year}>{year}</option>)}
+                  {[...new Set(workspaceReports.map((report) => report.year).filter(Boolean))].sort().reverse().map((year) => <option key={year} value={year}>{year}</option>)}
                 </select>
               </div>
 
@@ -868,8 +966,8 @@ function Reports() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {recentExports.length === 0 && <p className="reports-empty-note">Exports created in this browser will appear here.</p>}
-            {recentExports.map((exp) => (
+            {workspaceExports.length === 0 && <p className="reports-empty-note">Exports for this report workspace will appear here.</p>}
+            {workspaceExports.map((exp) => (
               <div key={exp.id || exp.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: '6px', background: '#f8fafc', border: '1px solid #f1f5f9' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden' }}>
                   <Download size={15} color="#0284c7" style={{ flexShrink: '0' }} />
@@ -906,7 +1004,7 @@ function Reports() {
               <input id="edit-report-project" required value={reportDraft.project} onChange={(event) => setReportDraft({ ...reportDraft, project: event.target.value })} />
               <label htmlFor="edit-report-category">Category</label>
               <select id="edit-report-category" value={reportDraft.category} onChange={(event) => setReportDraft({ ...reportDraft, category: event.target.value })}>
-                {['Geological', 'Mining', 'Environmental', 'Safety'].map((category) => <option key={category}>{category}</option>)}
+                {workspace.categories.map((category) => <option key={category}>{category}</option>)}
               </select>
               <div className="documents-modal-actions">
                 <button type="button" className="documents-secondary-action" onClick={() => setEditingReport(null)}>Cancel</button>
@@ -938,10 +1036,10 @@ function Reports() {
             {wizardStep === 1 && (
               <div className="reports-builder-content">
                 <div className="reports-form-grid">
-                  <label>Report title<input required maxLength={140} value={reportForm.name} onChange={(event) => setWizardField('name', event.target.value)} placeholder="e.g. Jharia monthly production summary" /></label>
-                  <label>Report type<select value={reportForm.reportType || 'Geological Survey Report'} onChange={(event) => {
+                  <label>Report title<input required maxLength={140} value={reportForm.name} onChange={(event) => setWizardField('name', event.target.value)} placeholder={workspace.titlePlaceholder} /></label>
+                  <label>Report type<select value={reportForm.reportType || workspace.defaultReportType} onChange={(event) => {
                     const reportType = event.target.value;
-                    const category = reportType.includes('Environmental') ? 'Environmental' : reportType.includes('Safety') ? 'Safety' : reportType.includes('Custom') ? 'Custom' : reportType.includes('Geological') || reportType.includes('Hydrogeological') ? 'Geological' : 'Mining';
+                    const category = reportType.includes('Environmental') ? 'Environmental' : reportType.includes('Safety') ? 'Safety' : reportType.includes('Geological') || reportType.includes('Hydrogeological') ? 'Geological' : workspace.defaultCategory;
                     setReportForm((current) => ({ ...current, reportType, category, name: current.name || reportType }));
                   }}>{reportTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
                   <label>Project / mine<input list="report-project-options" required value={reportForm.project} onChange={(event) => setWizardField('project', event.target.value)} placeholder="Enter project or mine" /><datalist id="report-project-options">{projects.map((project) => <option key={project} value={project} />)}</datalist></label>
@@ -996,18 +1094,18 @@ function Reports() {
                 </div>
                 <fieldset className="reports-chart-choices">
                   <legend>Optional chart references</legend>
-                  {['Production trend', 'Environmental indicators', 'Project progress'].map((chart) => (
+                  {workspace.chartChoices.map((chart) => (
                     <label key={chart}><input type="checkbox" checked={(reportForm.charts || []).includes(chart)} onChange={(event) => setReportForm((current) => ({ ...current, charts: event.target.checked ? [...(current.charts || []), chart] : (current.charts || []).filter((item) => item !== chart) }))} />{chart}</label>
                   ))}
                   <p>Chart references are placeholders until verified project data is connected.</p>
                 </fieldset>
                 <div className="reports-form-grid">
-                  <label>Observations<textarea rows="3" value={reportForm.observations} onChange={(event) => setWizardField('observations', event.target.value)} placeholder="Enter technical findings or field observations" /></label>
-                  <label>Recommendations<textarea rows="3" value={reportForm.recommendations} onChange={(event) => setWizardField('recommendations', event.target.value)} placeholder="Enter recommendations for review" /></label>
+                  <label>Observations<textarea rows="3" value={reportForm.observations} onChange={(event) => setWizardField('observations', event.target.value)} placeholder={workspace.observationsPlaceholder} /></label>
+                  <label>Recommendations<textarea rows="3" value={reportForm.recommendations} onChange={(event) => setWizardField('recommendations', event.target.value)} placeholder={workspace.recommendationsPlaceholder} /></label>
                 </div>
                 <div className="reports-ai-tools">
                   <span><Sparkles size={15} /> AI assistant (demonstration only; not connected)</span>
-                  {['Executive summary', 'Technical findings', 'Observations', 'Recommendations', 'Missing sections'].map((target) => <button type="button" key={target} onClick={() => setAiDemoResult(`${target} demonstration only: ${target === 'Missing sections' ? 'Confirm all required sections against the approved reporting standard.' : `Use verified ${target.toLowerCase()} from the project source records before approving this report.`}`)}>Suggest {target}</button>)}
+                  {['Executive summary', workspace.sections[1], 'Observations', 'Recommendations', 'Missing sections'].map((target) => <button type="button" key={target} onClick={() => setAiDemoResult(`${target} demonstration only: ${target === 'Missing sections' ? 'Confirm all required sections against the approved reporting standard.' : `Use verified ${target.toLowerCase()} from the project source records before approving this report.`}`)}>Suggest {target}</button>)}
                 </div>
                 {aiDemoResult && <p className="reports-ai-demo"><strong>Demonstration suggestion — not AI-generated:</strong> {aiDemoResult}</p>}
                 <div className="documents-modal-actions">
@@ -1049,7 +1147,7 @@ function Reports() {
               <button type="button" className="documents-modal-close" aria-label="Close report details" onClick={() => setSelectedReport(null)}><X size={18} /></button>
             </header>
             <nav className="reports-detail-tabs" aria-label="Report details sections">
-              {['details', 'preview', 'review', 'versions'].map((panel) => <button type="button" key={panel} aria-pressed={reportPanel === panel} onClick={() => { setReportPanel(panel); setSelectedVersion(null); }}>{panel === 'review' ? 'Review & comments' : panel[0].toUpperCase() + panel.slice(1)}</button>)}
+                  {['details', 'preview', 'review', 'versions'].map((panel) => <button type="button" key={panel} aria-pressed={reportPanel === panel} onClick={() => { setReportPanel(panel); setSelectedVersion(null); }}>{panel === 'review' ? (workspaceRole === 'compliance_reporting' ? 'Validation & audit' : 'Review & comments') : panel[0].toUpperCase() + panel.slice(1)}</button>)}
             </nav>
             {reportActionError && <p className="reports-action-status" role="alert">{reportActionError}</p>}
             {reportPanel === 'details' && (
@@ -1067,8 +1165,8 @@ function Reports() {
                 <p>{selectedReport.desc || 'No description supplied.'}</p>
                 <div className="reports-detail-actions">
                   <button type="button" onClick={() => setReportPanel('preview')}><Eye size={14} /> Preview</button>
-                  <button type="button" onClick={() => handleExport(selectedReport, 'pdf')}><Download size={14} /> Export PDF</button>
-                  {(selectedReport.status === 'Draft' || selectedReport.status === 'Rejected') && <button type="button" onClick={() => handleReportAction(selectedReport, 'submit')}><Send size={14} /> Submit for review</button>}
+                  <button type="button" disabled={!canExportReports} onClick={() => handleExport(selectedReport, 'pdf')}><Download size={14} /> Export PDF</button>
+                  {canWriteReports && (selectedReport.status === 'Draft' || selectedReport.status === 'Rejected') && <button type="button" onClick={() => handleReportAction(selectedReport, 'submit')}><Send size={14} /> Submit for review</button>}
                 </div>
               </div>
             )}
@@ -1095,11 +1193,12 @@ function Reports() {
                 </div>
                 <div className="reports-detail-actions">
                   <button type="button" onClick={() => handleReportAction(selectedReport, 'comment', reviewComment)} disabled={!reviewComment.trim()}><MessageSquare size={14} /> Add comment</button>
-                  {(selectedReport.status === 'Draft' || selectedReport.status === 'Rejected') && <button type="button" onClick={() => handleReportAction({ ...selectedReport, reviewer: selectedReport.reviewer }, 'submit')}><Send size={14} /> Submit for review</button>}
-                  {selectedReport.status === 'Pending Review' && <button type="button" onClick={() => handleReportAction(selectedReport, 'start-review')}><Eye size={14} /> Start review</button>}
-                  {['Pending Review', 'In Review'].includes(selectedReport.status) && <button type="button" onClick={() => handleReportAction(selectedReport, 'approve', reviewComment)}><Check size={14} /> Approve</button>}
-                  {['Pending Review', 'In Review'].includes(selectedReport.status) && <button type="button" className="reports-reject-action" onClick={() => handleReportAction(selectedReport, 'reject', reviewComment)}><XCircle size={14} /> Reject</button>}
+                  {canWriteReports && (selectedReport.status === 'Draft' || selectedReport.status === 'Rejected') && <button type="button" onClick={() => handleReportAction({ ...selectedReport, reviewer: selectedReport.reviewer }, 'submit')}><Send size={14} /> Submit for review</button>}
+                  {canSignOffReports && selectedReport.status === 'Pending Review' && <button type="button" onClick={() => handleReportAction(selectedReport, 'start-review')}><Eye size={14} /> Start validation</button>}
+                  {canSignOffReports && ['Pending Review', 'In Review'].includes(selectedReport.status) && <button type="button" onClick={() => handleReportAction(selectedReport, 'approve', reviewComment)}><Check size={14} /> Sign off</button>}
+                  {canSignOffReports && ['Pending Review', 'In Review'].includes(selectedReport.status) && <button type="button" className="reports-reject-action" onClick={() => handleReportAction(selectedReport, 'reject', reviewComment)}><XCircle size={14} /> Return for correction</button>}
                 </div>
+                {!canSignOffReports && <p className="reports-empty-note">Final report sign-off is handled in the Compliance Reports workspace.</p>}
                 <h4>Review history</h4>
                 <ol className="reports-history-list">{(selectedReport.reviewHistory || []).length === 0 && <li>No review actions recorded.</li>}{(selectedReport.reviewHistory || []).map((item, index) => <li key={`${item.at}-${index}`}><strong>{item.status}</strong><span>{item.by} · {new Date(item.at).toLocaleString()}</span>{item.comment && <p>{item.comment}</p>}</li>)}</ol>
                 <h4>Reviewer comments</h4>
@@ -1134,9 +1233,9 @@ function Reports() {
           <section className="documents-modal reports-dialog reports-export-dialog" role="dialog" aria-modal="true" aria-labelledby="report-export-title">
             <header className="documents-modal-heading"><div><h3 id="report-export-title">Report export center</h3><p>Exports generate downloadable files from selected report metadata.</p></div><button type="button" className="documents-modal-close" aria-label="Close export center" onClick={() => setIsExportOpen(false)}><X size={18} /></button></header>
             <label className="reports-export-format">Export format<select value={exportFormat} onChange={(event) => setExportFormat(event.target.value)}><option value="pdf">PDF</option><option value="excel">Excel workbook (.xls)</option><option value="csv">CSV</option></select></label>
-            <div className="reports-export-list"><div><strong>Select reports</strong><button type="button" onClick={() => setSelectedReportIds(selectedReportIds.length === reportsList.length ? [] : reportsList.map((report) => report.id))}>{selectedReportIds.length === reportsList.length ? 'Clear all' : 'Select all'}</button></div>{reportsList.map((report) => <label key={report.id}><input type="checkbox" checked={selectedReportIds.some((id) => String(id) === String(report.id))} onChange={(event) => setSelectedReportIds((current) => event.target.checked ? [...current, report.id] : current.filter((id) => String(id) !== String(report.id)))} /><span>{report.name}<small>{report.project} · {report.status}</small></span></label>)}</div>
+            <div className="reports-export-list"><div><strong>Select {workspace.title.toLowerCase()}</strong><button type="button" onClick={() => setSelectedReportIds(selectedReportIds.length === workspaceReports.length ? [] : workspaceReports.map((report) => report.id))}>{selectedReportIds.length === workspaceReports.length ? 'Clear all' : 'Select all'}</button></div>{workspaceReports.map((report) => <label key={report.id}><input type="checkbox" checked={selectedReportIds.some((id) => String(id) === String(report.id))} onChange={(event) => setSelectedReportIds((current) => event.target.checked ? [...current, report.id] : current.filter((id) => String(id) !== String(report.id)))} /><span>{report.name}<small>{report.project} · {report.status}</small></span></label>)}</div>
             {exportError && <p className="reports-action-status" role="alert">{exportError}</p>}
-            <div className="documents-modal-actions"><button type="button" className="documents-secondary-action" onClick={() => setIsExportOpen(false)}>Cancel</button><button type="button" className="workspace-primary-action" disabled={isExporting || selectedReportIds.length === 0} onClick={() => handleExport(reportsList.filter((report) => selectedReportIds.some((id) => String(id) === String(report.id))))}>{isExporting ? 'Preparing export…' : `Download ${selectedReportIds.length} report${selectedReportIds.length === 1 ? '' : 's'}`}</button></div>
+            <div className="documents-modal-actions"><button type="button" className="documents-secondary-action" onClick={() => setIsExportOpen(false)}>Cancel</button><button type="button" className="workspace-primary-action" disabled={isExporting || selectedReportIds.length === 0} onClick={() => handleExport(workspaceReports.filter((report) => selectedReportIds.some((id) => String(id) === String(report.id))))}>{isExporting ? 'Preparing export…' : `Download ${selectedReportIds.length} report${selectedReportIds.length === 1 ? '' : 's'}`}</button></div>
           </section>
         </div>
       )}
@@ -1149,7 +1248,7 @@ function Reports() {
               <label>Schedule name<input required value={scheduleForm.name} onChange={(event) => setScheduleForm((current) => ({ ...current, name: event.target.value }))} /></label>
               <label>Frequency<select value={scheduleForm.frequency} onChange={(event) => setScheduleForm((current) => ({ ...current, frequency: event.target.value }))}>{['Daily', 'Weekly', 'Monthly', 'Custom'].map((frequency) => <option key={frequency}>{frequency}</option>)}</select></label>
               {scheduleForm.frequency === 'Custom' && <label>Custom schedule pattern<input required placeholder="e.g. Every 2 weeks" value={scheduleForm.customFrequency || ''} onChange={(event) => setScheduleForm((current) => ({ ...current, customFrequency: event.target.value }))} /></label>}
-              <label>Report category<select value={scheduleForm.category} onChange={(event) => setScheduleForm((current) => ({ ...current, category: event.target.value }))}>{['Geological', 'Mining', 'Environmental', 'Safety', 'Custom'].map((category) => <option key={category}>{category}</option>)}</select></label>
+              <label>Report category<select value={scheduleForm.category} onChange={(event) => setScheduleForm((current) => ({ ...current, category: event.target.value }))}>{workspace.categories.map((category) => <option key={category}>{category}</option>)}</select></label>
               <label>Project / mine<input required value={scheduleForm.project} onChange={(event) => setScheduleForm((current) => ({ ...current, project: event.target.value }))} /></label>
               <label>Generate on<input type="date" required value={scheduleForm.generateOn} onChange={(event) => setScheduleForm((current) => ({ ...current, generateOn: event.target.value }))} /></label>
               <label className="reports-form-wide">Assigned recipient<input type="email" required value={scheduleForm.recipient} onChange={(event) => setScheduleForm((current) => ({ ...current, recipient: event.target.value }))} /></label>
@@ -1163,7 +1262,7 @@ function Reports() {
         <div className="documents-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSchedulesOpen(false)}>
           <section className="documents-modal reports-dialog" role="dialog" aria-modal="true" aria-labelledby="report-schedules-title">
             <header className="documents-modal-heading"><div><h3 id="report-schedules-title">Report schedules</h3><p>Mock schedule configuration only; a backend scheduler is required for automatic report generation.</p></div><button type="button" className="documents-modal-close" aria-label="Close report schedules" onClick={() => setSchedulesOpen(false)}><X size={18} /></button></header>
-            {schedules.length === 0 ? <p className="reports-empty-note">No schedules configured.</p> : <ol className="reports-history-list">{schedules.map((schedule) => <li key={schedule.id}><strong>{schedule.name}</strong><span>{schedule.frequency} · {schedule.category} · {schedule.project} · {schedule.generateOn}</span><p>Recipient: {schedule.recipient} · {schedule.active ? 'Active' : 'Paused'}</p><div><button type="button" onClick={() => toggleSchedule(schedule)}>{schedule.active ? 'Deactivate schedule' : 'Activate schedule'}</button><button type="button" onClick={async () => {
+            {workspaceSchedules.length === 0 ? <p className="reports-empty-note">No schedules configured for this report workspace.</p> : <ol className="reports-history-list">{workspaceSchedules.map((schedule) => <li key={schedule.id}><strong>{schedule.name}</strong><span>{schedule.frequency} · {schedule.category} · {schedule.project} · {schedule.generateOn}</span><p>Recipient: {schedule.recipient} · {schedule.active ? 'Active' : 'Paused'}</p><div><button type="button" onClick={() => toggleSchedule(schedule)}>{schedule.active ? 'Deactivate schedule' : 'Activate schedule'}</button><button type="button" onClick={async () => {
               try {
                 await reportService.deleteReportSchedule(schedule.id);
                 setSchedules((current) => current.filter((item) => item.id !== schedule.id));

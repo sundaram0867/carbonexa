@@ -1,5 +1,6 @@
 import { dataMode, endpointPaths, requestJson } from './api';
 import { mockStore } from '../mocks/mockStore';
+import { shiftHandoverService } from './shiftHandoverService';
 
 const mockWorkspaceStorageKey = 'carbonexa-mock:projects';
 const activeProjectStorageKey = 'carbonexa-active-project-id';
@@ -7,6 +8,7 @@ const projectResources = ['geology', 'gis', 'documents', 'production', 'environm
 
 const clearMockProjectResources = (projectId) => {
   projectResources.forEach((resource) => mockStore.clear(`${projectId}:${resource}`));
+  shiftHandoverService.clear(projectId);
 };
 
 const migrateLegacyProjects = () => {

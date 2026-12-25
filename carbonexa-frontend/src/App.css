@@ -261,6 +261,25 @@
   color: #ffffff;
 }
 
+.header-sign-out {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 6px;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.header-sign-out:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 /* Notification */
 
 .notification-dot {
@@ -396,6 +415,16 @@
 
   .profile-info {
     display: none;
+  }
+
+  .header-sign-out span {
+    display: none;
+  }
+
+  .header-sign-out {
+    width: 32px;
+    height: 32px;
+    padding: 0;
   }
 
   .profile {

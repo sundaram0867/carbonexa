@@ -1,0 +1,264 @@
+.environmental-alert-panel {
+  padding: clamp(17px, 2.2vw, 24px);
+}
+
+.environmental-alert-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.environmental-alert-heading h2 {
+  margin: 7px 0 5px;
+  color: #17364b;
+  font-size: clamp(17px, 1.8vw, 21px);
+}
+
+.environmental-alert-heading p {
+  margin: 0;
+  color: #667987;
+  font-size: 11px;
+}
+
+.environmental-alert-count {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #d9e8e2;
+  border-radius: 999px;
+  color: #28715b;
+  background: #edf8f2;
+  font-size: 10px;
+}
+
+.environmental-alert-count.has-alerts {
+  border-color: #f0d7b1;
+  color: #90551c;
+  background: #fff6e8;
+}
+
+.environmental-alert-disclaimer {
+  margin: 13px 0;
+  padding: 9px 11px;
+  border: 1px solid #e6eceb;
+  border-radius: 8px;
+  color: #73848e;
+  background: #f8fbfa;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.environmental-alert-list,
+.environmental-alert-history ul {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.environmental-alert-list > li > button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border: 1px solid #e6e9e3;
+  border-radius: 9px;
+  color: #294858;
+  background: #fffdfa;
+  text-align: left;
+  cursor: pointer;
+}
+
+.environmental-alert-list > li > button:hover {
+  border-color: #e8c48c;
+  background: #fff8eb;
+}
+
+.environmental-alert-severity {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  color: #8d5b22;
+  background: #fff1d9;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.environmental-alert-severity.is-high {
+  color: #9c3d33;
+  background: #fdebe7;
+}
+
+.environmental-alert-detail {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.environmental-alert-detail strong {
+  overflow: hidden;
+  color: #294858;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.environmental-alert-detail small {
+  color: #72838c;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.environmental-alert-list > li > button > svg {
+  color: #bf7433;
+}
+
+.environmental-alert-empty {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #d7e9de;
+  border-radius: 9px;
+  color: #337259;
+  background: #f1faf4;
+  font-size: 10px;
+}
+
+.environmental-alert-history {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e4ecea;
+}
+
+.environmental-alert-history summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #486474;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.environmental-alert-history summary::-webkit-details-marker {
+  display: none;
+}
+
+.environmental-alert-history summary span {
+  margin-left: auto;
+  color: #78909a;
+}
+
+.environmental-alert-history ul {
+  margin-top: 9px;
+}
+
+.environmental-alert-history li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  color: #657985;
+  background: #f8fbfa;
+  font-size: 9px;
+}
+
+.environmental-alert-history li time {
+  color: #84939a;
+  font-size: 8px;
+}
+
+.history-active,
+.history-resolved {
+  font-weight: 800;
+}
+
+.history-active { color: #a64e37; }
+.history-resolved { color: #267156; }
+
+.environmental-alert-history > p {
+  margin: 8px 0 0;
+  color: #84939a;
+  font-size: 9px;
+}
+
+.app.dark-mode .environmental-alert-heading h2,
+.app.dark-mode .environmental-alert-detail strong {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .environmental-alert-heading p,
+.app.dark-mode .environmental-alert-detail small,
+.app.dark-mode .environmental-alert-history li,
+.app.dark-mode .environmental-alert-history > p {
+  color: var(--workspace-muted);
+}
+
+.app.dark-mode .environmental-alert-count {
+  border-color: var(--workspace-border);
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.app.dark-mode .environmental-alert-count.has-alerts {
+  border-color: #675a36;
+  color: #e6d49a;
+  background: #342f22;
+}
+
+.app.dark-mode .environmental-alert-disclaimer,
+.app.dark-mode .environmental-alert-list > li > button,
+.app.dark-mode .environmental-alert-history li {
+  border-color: var(--workspace-border);
+  color: var(--workspace-muted);
+  background: #172530;
+}
+
+.app.dark-mode .environmental-alert-list > li > button:hover {
+  border-color: #675a36;
+  background: #342f22;
+}
+
+.app.dark-mode .environmental-alert-severity {
+  color: #e6d49a;
+  background: #423a28;
+}
+
+.app.dark-mode .environmental-alert-severity.is-high {
+  color: #ffc0b2;
+  background: #4a2d2b;
+}
+
+.app.dark-mode .environmental-alert-empty {
+  border-color: #365b56;
+  color: #a9efd0;
+  background: #203b3d;
+}
+
+.app.dark-mode .environmental-alert-history {
+  border-color: var(--workspace-border);
+}
+
+.app.dark-mode .environmental-alert-history summary {
+  color: var(--workspace-ink);
+}
+
+.app.dark-mode .environmental-alert-history li time {
+  color: #93a6ae;
+}
+
+@media (max-width: 620px) {
+  .environmental-alert-heading { flex-direction: column; }
+  .environmental-alert-history li { grid-template-columns: auto minmax(0, 1fr); }
+  .environmental-alert-history li time { grid-column: 2; }
+}
